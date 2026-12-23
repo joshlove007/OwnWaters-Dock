@@ -852,10 +852,13 @@ tells its admin which tab already docks that origin.
     §17), or clearly refuse that operation rather than lower security. It MUST enforce CSRF and its normal
     authorization for every action, and never change state on a host-initiated GET. A host can't grant itself
     rights or trigger an action through `navigate`.
-  - Trust and account-management pages (including framing, admin trust and revocation) MUST have a distinct
-    in-frame identity cue from the app, for example an admin-chosen security phrase, and an explicit, non-dismissible
-    indication of the paired host when its security settings are changed. The click guard, step-up and a second
-    factor (when enrolled) protect these actions; they must not rely only on that cue.
+  - Trust and account-management pages (including framing, admin trust and revocation) SHOULD have a distinct
+    in-frame identity cue from the app, for example an admin-chosen security phrase, and an explicit indication
+    of the paired host when its security settings are changed. The app's admin MAY turn off the cue for that exact
+    host (on by default), and MUST retain the choice separately from the host's own settings; the host cannot
+    turn it off. If shown, the cue SHOULD not be dismissible while the sensitive action is in progress; it may
+    be hidden for the host by the app's admin. The click guard, step-up and a second factor (when enrolled) still
+    protect these actions and MUST NOT be weakened when the cue is hidden.
   - For a gated app (§13.7), the proxy can see and change anything it serves; an in-frame UI or click guard cannot
     prove an approval against it. A gated app MAY frame an approval UI with full-app framing, but MUST NOT accept a
     click in that frame as proof of approval or execution: require an independent executor or out-of-band proof
@@ -1344,6 +1347,7 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   trust changes, delegation, imports and secret actions, with the §12.2 guards. Pairing approval stays unframeable;
   only a third-party sign-in flow that actually refuses framing stays top-level. An older host, a missing welcome
   or a host without the option still gets the legacy rules; a gated approval never trusts a frame click as proof.
+  The app's admin may hide the in-frame identity cue per host; that does not relax click guard, step-up or MFA.
 
 **Host**
 - H1. Checks both origin and source for each tab. Never `null`, never `*`. Keeps effects to that tab (§6).
@@ -1501,7 +1505,8 @@ These are open sets. New values arrive with a document revision.
     sensitive app actions in the frame with click guard, step-up and a second factor where available; only pairing
     approval and third-party sign-in that refuses framing stay top-level. The legacy 1.1 exception and 1.0 defaults
     stay unchanged for hosts that haven't opted in. An existing host may migrate only when its app admin explicitly
-    approved both account/password and console framing before the change.
+    approved both account/password and console framing before the change. The in-frame identity cue is recommended
+    and on by default, but the app's admin may turn it off per host without weakening the other guards.
   - §8.1 and §9.1: optional `host.tab` and `host.tabPath` in `dock:welcome` for a top-level app visit to return to
     that host tab. They are host-relative hints; the host never supplies an absolute URL, and the app never sends
     a secret in a host deep link. The app's own preference is required to redirect top-level visits. §7, §8.2 and
