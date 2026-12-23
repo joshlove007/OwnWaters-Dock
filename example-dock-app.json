@@ -1,0 +1,44 @@
+{
+  "manifestVersion": 1,
+  "supportedVersions": [1],
+  "id": "io.github.joshlove007.ship",
+  "name": "SHIP",
+  "version": "1.0.0",
+  "description": "Self-service passwords, profile and recovery, and Active Directory administration.",
+  "icons": [
+    { "src": "/dock/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/dock/icon-192.png", "sizes": "192x192", "type": "image/png" }
+  ],
+  "embed": {
+    "url": "/",
+    "sameSiteRequired": true,
+    "permissions": ["clipboard-write"],
+    "sandbox": ["allow-downloads", "allow-modals"],
+    "hostGate": "refused"
+  },
+  "capabilities": ["theme", "navigate", "sections", "badge", "search", "shortcuts", "surfaces", "status"],
+  "sections": [
+    { "id": "home", "label": "Home", "path": "/", "requires": "signed-in" },
+    { "id": "me", "label": "My profile", "path": "/me", "requires": "signed-in" },
+    { "id": "people", "label": "People", "path": "/people", "requires": "signed-in" },
+    { "id": "helpdesk", "label": "Helpdesk", "path": "/helpdesk", "requires": "helpdesk" },
+    { "id": "admin", "label": "Admin", "path": "/admin", "requires": "admin" },
+    { "id": "settings", "label": "Settings", "path": "/settings", "requires": "admin" }
+  ],
+  "links": [
+    { "rel": "account", "path": "/me", "label": "My profile" },
+    { "rel": "password", "path": "/password", "label": "Change password" },
+    { "rel": "signin", "path": "/signin", "label": "Sign in" }
+  ],
+  "search": { "maxResults": 15, "timeoutMs": 500, "minQueryLength": 2 },
+  "surfaces": {
+    "account.profile": { "path": "/dock/surface/account-profile", "minHeight": 160 },
+    "account.security": { "path": "/dock/surface/account-security", "minHeight": 160 },
+    "admin.user": { "path": "/dock/surface/admin-user", "minHeight": 200, "subjects": ["user"] }
+  },
+  "status": { "path": "/api/dock/v1/status" },
+  "badges": { "path": "/api/dock/v1/badges" },
+  "pairing": { "url": "/connect/dock" },
+  "homepage": "https://github.com/joshlove007/SHIP",
+  "agent": { "mcp": "/mcp", "openapi": "/openapi.json" }
+}
