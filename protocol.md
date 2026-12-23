@@ -225,8 +225,8 @@ Text MUST be rendered as text only, for example with `textContent`, never as HTM
    - It grants the intersection of the app's `capabilities`, the host's own, and the grants recorded at pairing on
      both sides.
    - A repeated hello gets the same answer.
-   - Since 1.3, a host that implements status sign-in routing MUST remember a valid `fullApp` report for that exact
-     paired origin (not as a grant), including explicit `false`; it ignores the field in surface frames. An omitted
+   - Since 1.3, a host that opens status sign-in in the docked tab MUST remember a valid `fullApp` report for that
+     exact paired origin (not as a grant), including explicit `false`; it ignores the field in surface frames. An omitted
      field in a hello leaves a previously known value alone, but never creates an opt-in if none is known. Unpairing
      clears it.
 3. **No common version.** The host doesn't answer, and the app behaves as if framed by a host that doesn't dock it.
@@ -383,11 +383,11 @@ app, from the person's own browser, with the person's own rights in the app.
     session is someone else's, and the host shows "You're signed in to <app> as someone else" instead. For accounts
     that aren't from the directory, the host doesn't read `self`;
   - on `401`, show "Sign in to <app> to see status" instead. It opens the manifest's `signin` link (§11.2), or the
-    app origin plus `embed.url` without one. Since 1.3, only an explicitly true `fullApp` value for this exact paired
-    host (§7, §10) opens the docked tab at that path so an app-owned sign-in can run in frame; the app MUST replace
-    an unframeable third-party sign-in with a top-level button. Explicit `false`, an unknown value, or a legacy host
-    opens at the top level in a new tab as before. The host reads status again when its page gets focus back or
-    becomes visible;
+    app origin plus `embed.url` without one. The default remains top-level in a new tab. Since 1.3, a host that
+    implements in-tab status sign-in MAY instead open the docked tab at that path only when `fullApp` is explicitly
+    true for this exact paired host (§7, §10); the app MUST replace an unframeable third-party sign-in with a
+    top-level button. Explicit `false`, an unknown value, or a legacy host opens at the top level as before.
+    The host reads status again when its page gets focus back or becomes visible;
   - keep the answers in the page: never send them to its own server, store them, or pass them to another app.
 - **The host's server** never holds an app credential for `status` in 1.1.
 - **The host's own CSP** needs `connect-src` to allow the app origin for the fetch (§13.3).
@@ -484,6 +484,7 @@ doesn't offer a stable link omits them. The field names are not capabilities or 
   a scheme, user info, a host name, raw control characters (including U+007F), percent-encoded backslashes or
   controls, or an encoded slash in place of the first character after the initial `/` (for example `/%2f`).
   The host may use a query or fragment (for example `/#SHIP`); an ordinary app path in §9 still drops fragments.
+  A host that cannot fit its tab reference in 256 characters MUST omit it, never truncate it.
 - Resolved against `event.origin` with `new URL(reference, event.origin)`, the origin MUST equal `event.origin`.
   A reference to another origin, port, host or scheme is ignored, not followed.
 - `tabPath` is meaningful only when `tab` is also present. It MUST contain the literal `{path}` exactly once, in
@@ -503,6 +504,10 @@ doesn't offer a stable link omits them. The field names are not capabilities or 
   MUST strip those values from the app path, or use only `tab` (the tab root) when it cannot safely preserve a path.
   It SHOULD preserve a safe app-side handoff when needed so the operation can still be completed in the docked app;
   it MUST NOT silently send the secret to the host as a deep link.
+- An app MUST NOT return a top-level visit whose `Referer` origin is that same host, or send a visit to a page it
+  keeps top-level (pairing approval, third-party sign-in that refuses framing, or a popup/tab opened from the frame)
+  back into the host. These visits stay at the app. The app must not rely on `Referer` to decide authorization; it
+  is only a loop guard. Hosts SHOULD use `noopener` but not `noreferrer` when opening a docked app in a new window.
 
 ## 10. Pairing
 
@@ -587,9 +592,10 @@ tells its admin which tab already docks that origin.
    On `result=allowed` the app always sends `capabilities`, empty if it approved none, `surfaces` likewise when it
    was requested, and `gated=1` when it treats the pairing as gated, whether or not the request carried it. Otherwise
    it redirects with `result=denied` or `result=error` and none of them. It adds nothing else, and never approves
-   automatically. Since 1.3 an app that implements full-app framing MUST report its current value on an allowed
-   pairing return for a host that supports 1.3: `fullApp=1` when it is on, `fullApp=0` when it is off. A legacy
-   app MAY omit it; absent or unrecognized values are not opt-in. This lets a status read use it before the tab loads.
+   automatically. Since 1.3 an app that implements full-app framing MUST report its current value on every allowed
+   pairing return: `fullApp=1` when it is on, `fullApp=0` when it is off. The pairing request carries only wire
+   version 1, so the app cannot detect host support for 1.3; older hosts ignore the extra parameter. Legacy apps
+   may omit it; absent or unrecognized values are not opt-in. This lets a status read use it before the tab loads.
 4. **The host finishes.** The host MUST:
    - consume `state`: same session, still an admin, not expired, used once, compared in constant time;
    - ignore every other parameter except `result`, `capabilities`, `surfaces`, `gated` and, since 1.3, `fullApp`;
@@ -609,7 +615,7 @@ tells its admin which tab already docks that origin.
    - run the same check on each granted surface's `path`. A surface that fails isn't granted, and the docking itself
      still succeeds;
    - only then create or update the docked tab, with the permissions, sandbox tokens, `subject` choice and gated
-     flag bound to `state`. Since 1.3 a host that implements status sign-in routing MUST remember an explicit
+     flag bound to `state`. Since 1.3 a host that opens status sign-in in the docked tab MUST remember an explicit
      `fullApp` value as an app-owned hint (§8.4): `1` is true, `0` is false, and a missing or invalid pairing
      return value is unknown, not opt-in. It MUST NOT treat it as a host grant or modify the app's choice.
 
@@ -641,7 +647,7 @@ tells its admin which tab already docks that origin.
      the only exception, as §12.2 describes.
    - On `denied` or `error`, the app keeps the previous approval unchanged.
    - The host keeps the tab's previous grants and `subject` choice until step 4 succeeds, then replaces them with the
-     new intersection and choice. Since 1.3 a host that implements status sign-in routing MUST refresh `fullApp`
+     new intersection and choice. Since 1.3 a host that opens status sign-in in the docked tab MUST refresh `fullApp`
      from the return or a subsequent docked-tab hello; it never sets that option itself.
    - A change in whether the host's gate serves the app's origin (since 1.2) needs this re-approval: until it
      succeeds, the host doesn't dock the tab, and offers "Open in a new window" (§13.7).
@@ -774,6 +780,9 @@ tells its admin which tab already docks that origin.
   the host), so not even a docked app that points its own frame at it gets a form. To a request with
   `Sec-Fetch-Dest: iframe` the host MAY answer with the "Sign in to <host>" page of §13.7 instead, which is friendlier
   than a refused frame. That includes the host's gate pages in a gated app's frame (§13.7).
+- Since 1.3 a host SHOULD NOT draw anything over a docked frame after `dock:welcome`: hints, banners, toasts or other
+  overlays. They can cover a guarded button and break the app's click guard. Keep noncritical notices outside the
+  frame or in the host chrome; a modal the user explicitly opens can still cover it.
 - Not let its session, or any credential it accepts, reach the app's host. If a parent-domain cookie would, the host
   MUST say so at connect and require explicit acceptance (§13.5). §13.5 says how this reads for a gated docking.
 
@@ -1329,7 +1338,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   trusted as a redirect target without the app's own preference, and never contain app secrets. Full-app framing
   is stored per host by the app's admin; it doesn't weaken the pairing approval exception or MFA. The app MAY
   report `fullApp` in a docked-tab hello; an app implementing full-app framing MUST send `fullApp=1` or
-  `fullApp=0` in an allowed pairing return for a 1.3-capable host, only for that exact host. Legacy apps may omit it.
+  `fullApp=0` in every allowed pairing return, only for that exact host; older hosts ignore the extra field.
+  Legacy apps may omit it.
 - A23. Since 1.3: an opted-in host can reach every app-owned feature from the frame, including setup, revocation,
   trust changes, delegation, imports and secret actions, with the §12.2 guards. Pairing approval stays unframeable;
   only a third-party sign-in flow that actually refuses framing stays top-level. An older host, a missing welcome
@@ -1378,7 +1388,7 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   gated status changes until it has paired again.
 - H18. Since 1.3: for a docked tab it MAY send `host.tab` and `host.tabPath` in `dock:welcome`. It omits them for
   surfaces and ordinary tabs. It sends only a same-origin reference to that tab, validates the template, and never
-  sends an arbitrary URL, an origin, another tab or a secret (§9.1). A host implementing status sign-in routing
+  sends an arbitrary URL, an origin, another tab or a secret (§9.1). A host opening status sign-in in the docked tab
   MUST remember an app's valid `fullApp` report per exact paired origin and open the frame only for true; false
   and unknown stay top-level. It never sets the option itself.
 
@@ -1499,6 +1509,7 @@ These are open sets. New values arrive with a document revision.
   - §13.6, §13.7 and §14: a gated app may frame approval UI with full-app framing but still must have independent
     proof (for example a host CLI or a separate channel) for approve-and-apply. §17 optionally enables passkey
     permissions for supported same-site https frames; older hosts still ignore them. §16 adds A22, A23 and H18.
+    The host avoids overlays after welcome, and an app never loops a visit back from the same host's `Referer`.
 - **1.2.2** (2026-12-22). Clarification: §10.3 and §13.3 reconcile the approval page's CSP with its server-side
   303 return to the validated host origin. The form still posts to the app; other pages keep `form-action 'self'`.
   No wire or manifest change.
