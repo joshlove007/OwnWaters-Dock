@@ -8,7 +8,7 @@ host's own pages (account, users). It stays a separate site: the host can't read
 
 ## The spec
 
-- [protocol.md](protocol.md): the Dock protocol, wire version 1, revision 1.2.1.
+- [protocol.md](protocol.md): the Dock protocol, wire version 1, revision 1.2.2.
 - [dock-app.schema.json](dock-app.schema.json): the JSON schema for an app's `/.well-known/dock-app.json` manifest.
 - [example-dock-app.json](example-dock-app.json): an example manifest.
 

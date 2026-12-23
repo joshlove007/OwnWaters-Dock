@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Document revision | **1.2.1** (see [Changes](#changes)) |
+| Document revision | **1.2.2** (see [Changes](#changes)) |
 | Wire version | **1** |
-| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 is editorial: it records the move to this repository |
+| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
 | Files | `protocol.md` (this document), `dock-app.schema.json` (manifest schema), `example-dock-app.json`, at the root of this repository; planned: `dock.js` (helper), `conformance.md` |
 | Where it lives | [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock), the Dock repository of OwnWaters. It moved here unchanged from HomePort's `docs/dock/` after revision 1.2.0 merged. Implementations link here rather than keep their own copy (a pinned copy may remain only as test data). Every link inside this repository is relative (§19) |
@@ -512,6 +512,10 @@ tells its admin which tab already docks that origin.
    - check `return_uri`: same origin as `host_origin`; no user info, query or fragment; https unless `host_origin` is
      http;
    - accept the decision only by POST, with protection against cross-site request forgery;
+   - keep the approval form's action on the app's own origin. Its CSP `form-action` MUST include `'self'` and, when
+     different from the app's origin, the exact validated `return_uri` origin on this page only, so browsers that
+     check the 303 redirect can follow it back to the host (§13.3). It MUST NOT add an unvalidated origin or a
+     wildcard, and MUST NOT submit the approval form to the host;
    - with `gated=1` (since 1.2): answer `result=denied` unless its own manifest's `embed.hostGate` is `"allowed"` and
      `host_origin` is https and on the same site. When it goes on, it shows, as prominently as the origin, that the
      host serves the app through its own gate and can see everything the app shows (§13.7), and records the pairing
@@ -833,7 +837,7 @@ compromised host has the app's traffic either way; a compromised app still doesn
 
 | Header | Host | App |
 |---|---|---|
-| CSP `script-src 'self'` (no inline script, no `unsafe-eval`), `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` | MUST | MUST |
+| CSP `script-src 'self'` (no inline script, no `unsafe-eval`), `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` | MUST | MUST: `'self'` for all forms; only the pairing approval page MUST also include the exact validated `return_uri` origin when it differs from the app's origin, for the server's 303 redirect (§10.3), never a wildcard. The form itself still submits to `'self'` |
 | CSP `frame-ancestors` | MUST: `'self'` plus any explicitly configured origins. Since 1.2, pages with a form for the host's credentials: without `'self'` or the host's own origin (§12.1) | MUST: `'self'` plus paired host origins; a surface's page lists only hosts granted that surface. Pairing pages and the other pages §12.2 keeps never framed: `'none'`. Password pages: `'none'`, or `'self'` plus only the hosts the §12.2 exception is enabled for |
 | CSP `frame-src` | SHOULD: limited to its tabs' origins where it can. With a gated docking (§13.7), MUST include `'self'`, because the gate's handshake passes through the host's own origin inside the frame | As the app needs |
 | CSP `connect-src` | SHOULD: `'self'`, plus only the origins of apps granted `status` (§8.4) on the pages that read it, and of apps granted `badge` that declare `badges` (§8.5) on the pages that read those | As the app needs |
@@ -1178,7 +1182,9 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
 - A8. Applies `theme` to the page only. Leaves `theme` out of its capabilities if it opts out.
 - A9. Its manifest is static, public, anonymous and valid. Its icons send a suitable CORP.
 - A10. Its pairing page is unframeable, needs an admin, shows the origin and capabilities, checks `return_uri`, echoes
-  `state` and returns the approved capabilities.
+  `state` and returns the approved capabilities. The approval form submits to the app itself; only that page must
+  also include the exact validated return origin in CSP `form-action` when it differs from the app's origin, for the
+  303 redirect (§10.3, §13.3).
 - A11. Every page that takes a password opens at the top level, unless the §12.2 exception is enabled for that host
   with all its conditions. It never relies on `window.opener`.
 - A12. Sensitive actions run only at the top level, unless the §12.2 exception is enabled for that host, with its
@@ -1339,6 +1345,9 @@ These are open sets. New values arrive with a document revision.
 
 ## Changes
 
+- **1.2.2** (2026-12-22). Clarification: §10.3 and §13.3 reconcile the approval page's CSP with its server-side
+  303 return to the validated host origin. The form still posts to the app; other pages keep `form-action 'self'`.
+  No wire or manifest change.
 - **1.2.1** (2026-12-22). Editorial, no normative change: the header and §19 record that the spec now lives in this
   repository, and 1.2.0 is no longer marked a draft.
 - **1.2.0** (2026-12-22). Additive: every new field is optional, wire version 1 and manifest format 1 are
