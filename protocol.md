@@ -6,8 +6,8 @@
 | Wire version | **1** |
 | Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, a draft from 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3) |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
-| Files | `protocol.md` (this document), `dock-app.schema.json` (manifest schema), `example-dock-app.json`; planned: `dock.js` (helper), `conformance.md` |
-| Where it lives | In HomePort's `docs/dock/` for now. Once revision 1.2.0 merges, it moves, unchanged, to `joshlove007/OwnWaters-Dock`, the Dock repository of OwnWaters, and HomePort's and SHIP's copies become links to it. "Unchanged" means no normative change: the move only updates this row, the Files row and §19's "Now" to describe the new home. Every link inside this folder is relative, so the folder moves as a unit (§19) |
+| Files | `protocol.md` (this document), `dock-app.schema.json` (manifest schema), `example-dock-app.json`, at the root of this repository; planned: `dock.js` (helper), `conformance.md` |
+| Where it lives | [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock), the Dock repository of OwnWaters. It moved here unchanged from HomePort's `docs/dock/` after revision 1.2.0 merged. Implementations link here rather than keep their own copy (a pinned copy may remain only as test data). Every link inside this repository is relative (§19) |
 | Implementations | Host: HomePort. Apps: SHIP; Rigging (planned, docked gated, §13.7). Each records the wire version and document revision it implements in its own docs (SHIP in `docs/integration-contract.md`) |
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT, MAY and RECOMMENDED are used as in RFC 2119 and RFC 8174.
@@ -1324,8 +1324,9 @@ These are open sets. New values arrive with a document revision.
 
 ## 19. Where this document lives
 
-- **Now.** The canonical copy is HomePort's `docs/dock/` (this folder). SHIP links to it, or keeps an identical copy,
-  and records "Dock protocol 1, revision 1.1.0" in its own contract file.
+- **Now.** The canonical copy is this repository, [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock).
+  Implementations link here rather than keep their own copy (a pinned copy may remain only as test data), and each
+  records the revision it implements in its own contract file.
 - **Later.**
   - Once revision 1.2.0 merges, the folder moves, unchanged, to `joshlove007/OwnWaters-Dock`, the Dock repository of
     OwnWaters (OwnWaters' own docs live in `joshlove007/OwnWaters`). HomePort's and SHIP's copies then become links
