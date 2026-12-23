@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Document revision | **1.2.0** (see [Changes](#changes)) |
+| Document revision | **1.2.1** (see [Changes](#changes)) |
 | Wire version | **1** |
-| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, a draft from 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3) |
+| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 is editorial: it records the move to this repository |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
 | Files | `protocol.md` (this document), `dock-app.schema.json` (manifest schema), `example-dock-app.json`, at the root of this repository; planned: `dock.js` (helper), `conformance.md` |
 | Where it lives | [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock), the Dock repository of OwnWaters. It moved here unchanged from HomePort's `docs/dock/` after revision 1.2.0 merged. Implementations link here rather than keep their own copy (a pinned copy may remain only as test data). Every link inside this repository is relative (§19) |
@@ -1327,12 +1327,11 @@ These are open sets. New values arrive with a document revision.
 - **Now.** The canonical copy is this repository, [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock).
   Implementations link here rather than keep their own copy (a pinned copy may remain only as test data), and each
   records the revision it implements in its own contract file.
+- **Before.** Through revision 1.2.0, the canonical copy was HomePort's `docs/dock/` folder. After 1.2.0 merged, it
+  moved here unchanged on 2026-12-22. HomePort's copy is now a link here, and SHIP's is to follow. OwnWaters' own docs
+  live in `joshlove007/OwnWaters`.
 - **Later.**
-  - Once revision 1.2.0 merges, the folder moves, unchanged, to `joshlove007/OwnWaters-Dock`, the Dock repository of
-    OwnWaters (OwnWaters' own docs live in `joshlove007/OwnWaters`). HomePort's and SHIP's copies then become links
-    to it. The move makes no normative change: it only updates the header's "Where it lives" and Files rows and the
-    "Now" bullet above, so they describe the new home.
-  - There it gets tagged releases of the spec and schema, `dock.js` when it first ships (with SHA-256 and Subresource
+  - Here it gets tagged releases of the spec and schema, `dock.js` when it first ships (with SHA-256 and Subresource
     Integrity values for vendoring), the static test host, a conformance test suite, and the provisional IANA
     registration of the `dock-app.json` well-known URI.
   - HomePort and SHIP then point to a tagged release.
@@ -1340,7 +1339,9 @@ These are open sets. New values arrive with a document revision.
 
 ## Changes
 
-- **1.2.0** (draft, 2026-12-22). Additive: every new field is optional, wire version 1 and manifest format 1 are
+- **1.2.1** (2026-12-22). Editorial, no normative change: the header and §19 record that the spec now lives in this
+  repository, and 1.2.0 is no longer marked a draft.
+- **1.2.0** (2026-12-22). Additive: every new field is optional, wire version 1 and manifest format 1 are
   unchanged, and 1.1 apps and hosts keep working as before.
   - Gated docking (§13.7): an app the host's own gate already serves may be docked when its manifest allows it
     (`embed.hostGate: "allowed"`, §11.2; absent means `"refused"`, as before). The host's admin acknowledges at
@@ -1362,8 +1363,8 @@ These are open sets. New values arrive with a document revision.
   - §13.6, §14: a look-alike approval page in the pane: a top-level approval on the app's own origin is the tell
     against the host's page scripts, and against a host that proxies the app only an approval on another device or
     channel holds, so apps should make approvals unforgeable by the host.
-  - §19 and the header: once 1.2.0 merges, this folder moves unchanged to `joshlove007/OwnWaters-Dock`, and HomePort's
-    and SHIP's copies become links to it.
+  - §19 and the header: planned the move, unchanged, to `joshlove007/OwnWaters-Dock` once 1.2.0 merged, with HomePort's
+    and SHIP's copies becoming links to it (the move is done, see 1.2.1).
   - §12.1: the host's pages that take its own credentials refuse to render in a frame, so no docked frame, gated or
     not, can show the host's sign-in form. §13.3: the host's `connect-src` covers badges reads, and its `frame-src`
     includes `'self'` when it has a gated docking.
