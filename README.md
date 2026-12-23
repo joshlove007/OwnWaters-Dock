@@ -8,13 +8,17 @@ host's own pages (account, users). It stays a separate site: the host can't read
 
 ## The spec
 
-- [protocol.md](protocol.md): the Dock protocol, wire version 1, revision 1.2.2.
+- [protocol.md](protocol.md): the Dock protocol, wire version 1, revision 1.3.0.
 - [dock-app.schema.json](dock-app.schema.json): the JSON schema for an app's `/.well-known/dock-app.json` manifest.
 - [example-dock-app.json](example-dock-app.json): an example manifest.
 
 This is the canonical copy. It moved here unchanged from HomePort's `docs/dock/` once revision 1.2.0 merged
 ([HomePort #187](https://github.com/joshlove007/HomePort/pull/187)). Planned here: tagged releases, the `dock.js`
 helper, a static test host and a conformance suite.
+
+Revision 1.3.0 adds per-host full-app framing (opt-in by the app's admin) and optional `dock:welcome` hints for
+returning a top-level app visit to its docked host tab. Pairing approval stays top-level; third-party sign-in does
+too only when the provider refuses framing. The manifest format and wire version do not change.
 
 ## Implementations
 
