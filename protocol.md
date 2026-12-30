@@ -123,7 +123,7 @@ All of these MUST hold:
 |---|---|---|
 | `theme` | host → app `dock:theme`, and `theme` in `dock:welcome` | Leaving it out opts the app out of the host's theme. The host never sends theme messages to that app |
 | `navigate` | app → host `dock:location`; host → app `dock:navigate`; the host's deep links | Address sync, Back and Forward, bookmarks |
-| `sections` | app → host `dock:sections` | The app's sections in the host's bar |
+| `sections` | app → host `dock:sections` | The app's sections in the host's bar; optional section icons since 1.3 |
 | `badge` | app → host `dock:badge`; since 1.2, the host's browser reads the app's badges over HTTP (§8.5) when the manifest declares `badges` | A marker on the app's tab, also while the tab isn't open |
 | `search` | host → app `dock:search`; app → host `dock:results` | Sends what the user types in the host's search to the app (§12.4) |
 | `shortcuts` | app → host `dock:shortcut` | Ctrl+K inside the app opens the host's palette |
@@ -194,6 +194,7 @@ Text MUST be rendered as text only, for example with `textContent`, never as HTM
 | `minHeight` | 0 to 2,000 (CSS pixels) |
 | `height` (resize) | an integer from 0 to 100,000; the host clamps it (§8.3) |
 | `accent` | `^#[0-9a-f]{6}$` |
+| section `icon` (since 1.3) | A path (§9), at most 2,048 characters, with no query or fragment; must match the same section's manifest icon |
 | `host.tab`, `host.tabPath` (since 1.3) | A string of at most 256 characters, checked as a host-relative reference (§9.1); `tabPath` contains the literal `{path}` exactly once |
 | `fullApp` (since 1.3) | Boolean in `dock:hello` (the app's current per-host framing choice); in pairing returns, only the literal `1` means true, `0` means false, and missing or other values mean unknown |
 | `status` ids | 100 a request |
@@ -269,7 +270,7 @@ Text MUST be rendered as text only, for example with `textContent`, never as HTM
 |---|---|---|---|
 | `dock:hello` | `supportedVersions: [integer…]`, `app: { id, name, version? }`, `capabilities: [token…]`, `fullApp?: boolean` | always | <ul><li>Answers with `dock:welcome` (§7).</li><li>`app` is for information only: the host labels the tab with the name its admin chose.</li><li>`version` is a release version only, with no build or commit details.</li><li>Since 1.3 an app MAY report whether it currently allows full-app framing for that exact paired host; it is a hint, not a host grant (§12.2).</li></ul> |
 | `dock:location` | `path` (§9), `title?` | `navigate` | <ul><li>The app sends it on every navigation, including Back and Forward inside the app.</li><li>The host records the path and **replaces** its current history entry so it shows `<tab>/<path>`.</li><li>The host MUST NOT push a new entry: the frame's own navigation already added one to the browser's joint session history.</li><li>`title` goes into the window title.</li><li>The host's "Open in a new window" then goes to the app origin plus this path.</li></ul> |
-| `dock:sections` | `items: [{ id, label, path }]` (at most 8), `current`: an id or `null` | `sections` | <ul><li>The **live** list for the signed-in user, already filtered by their rights; an empty list when signed out.</li><li>It's flat, with no nesting and no icons.</li><li>The app sends it right after `welcome` and whenever it changes.</li><li>The host shows it after the tab's own name and icon, and highlights `current`.</li></ul> |
+| `dock:sections` | `items: [{ id, label, path, icon? }]` (at most 8), `current`: an id or `null` | `sections` | <ul><li>The **live** list for the signed-in user, already filtered by their rights; an empty list when signed out.</li><li>It's flat, with no nesting. Since 1.3, an item MAY carry `icon`: the same app-origin asset path declared for that section in the manifest (§11.2). The host ignores an undeclared or changed live icon, never fetching it, and retains the manifest icon for that section if the live field is absent. An icon never changes visibility or authorization.</li><li>The app sends it right after `welcome` and whenever it changes.</li><li>The host shows it after the tab's own name and icon, and highlights `current`. It MAY hide section icons by its own preference; when shown, they are decorative and the section label stays visible and is its accessible name.</li></ul> |
 | `dock:badge` | `badge: { count?, tone, label, reason? }` or `badge: null` | `badge` | <ul><li>`count`: an integer from 0 to 999, or absent for a dot.</li><li>`tone`: `info`, `warning` or `danger`.</li><li>`label`: required; the tooltip and the accessible name.</li><li>`reason`: a token from §17.</li><li>`null` clears the badge.</li><li>The host shows it on that tab only, and MAY hide reasons it already covers itself, for example `password-expiry`.</li><li>Not persisted: it clears when the frame unloads.</li></ul> |
 | `dock:results` | `requestId`, `items: [{ kind, label, detail?, path }]` | `search` | <ul><li>Exactly one reply per `dock:search`, possibly empty, with no streaming.</li><li>`kind` comes from an open token set (§17). The host groups results by it and labels each group "<tab name> · <kind>".</li><li>At most `min(search.maxResults, 20)` items.</li><li>Navigation only: no actions, and no secrets or sensitive attributes in `label` or `detail`.</li><li>The host drops replies that are late (§11.4) or that don't match its latest `requestId`.</li></ul> |
 | `dock:shortcut` | `name`: `"search"` | `shortcuts` | <ul><li>The app sends it on Ctrl+K (Cmd+K on Apple systems) instead of opening its own palette. On Apple systems, plain Ctrl+K inside a text field is left alone.</li><li>The host opens its palette only while that frame has focus.</li></ul> |
@@ -681,7 +682,7 @@ tells its admin which tab already docks that origin.
 | `embed.sandbox` | tokens | Extra sandbox tokens the app needs. Hosts grant only `allow-downloads` and `allow-modals` (§13.4), when the admin approves; any other token is ignored, never an error |
 | `embed.hostGate` | `"refused"` or `"allowed"`, optional | Since 1.2. Whether a host may dock the app while the host's own gate serves it (gated docking, §13.7). Absent, or any value other than `"allowed"` (including one the host doesn't know), means `"refused"`, the behaviour before 1.2. An app that must never be proxied by a host (SHIP, which takes passwords) never says `"allowed"` |
 | `capabilities` | tokens | Everything the app can do (§5) |
-| `sections` | ≤ 8 of `{ id, label, path, requires? }` | **Possible** sections. `requires` (for example `signed-in`, `admin`) is a **display hint, never authorization**. Until the live `dock:sections` arrives, a host shows only sections without `requires` |
+| `sections` | ≤ 8 of `{ id, label, path, requires?, icon? }` | **Possible** sections. `requires` (for example `signed-in`, `admin`) is a **display hint, never authorization**. Until the live `dock:sections` arrives, a host shows only sections without `requires`. Since 1.3 `icon` is an optional, public, same-origin asset path (§8.2); it is not an authorization hint |
 | `links` | ≤ 8 of `{ rel, path, label? }` | Well-known pages (`account`, `password`, `help`, `status`, and since 1.1 `signin`) a host may link to from its own UI |
 | `search` | `{ maxResults: 1-20, timeoutMs: 100-1500, minQueryLength: 1-10 }` | Defaults: 10, 1,000, 2 |
 | `surfaces` | object, ≤ 8 entries: `{ "<surface name>": { path, minHeight?, subjects? } }`. `minHeight`: 0-2,000, default 80. `subjects`: 1-4 subject kinds (§17), since 1.2 | The app's surfaces (§8.3). Display only: no `requires`, and the app decides what each shows. `subjects` lists the kinds of `dock:context` subject a surface takes. Since 1.1 |
@@ -695,7 +696,13 @@ tells its admin which tab already docks that origin.
 - Unknown fields are ignored.
 - Every `path` follows §9 against the app origin.
 - An icon `src` is a path (§9), resolved against the app origin. Absolute URLs aren't allowed, so icons always come
-  from the app's own origin.
+  from the app's own origin. Since 1.3 a section's `icon` is likewise a same-origin path, with no query or fragment.
+  A host MAY copy it at connect or "Check for updates" (never from a visitor's browser), using the same origin and
+  fetch restrictions as manifest icons (§11.4), `image/svg+xml` or `image/png` only and at most 256 KiB. The host
+  MUST render it as an image, never as inline SVG or HTML. The app SHOULD use a static, public, anonymous asset
+  without scripts, event handlers, `foreignObject` or external references; a host MAY sanitize it. On failure the
+  section still shows normally, without an icon; it MUST NOT fetch an icon path from a live message that is absent
+  from that section's manifest snapshot. A host that doesn't implement section icons ignores the field.
 - The JSON Schema is `dock-app.schema.json`, and `example-dock-app.json` is an illustrative example, including fields that are planned for SHIP rather than live.
 
 ### 11.3 Serving rules (app)
@@ -747,6 +754,8 @@ tells its admin which tab already docks that origin.
   - Since 1.2: a new or changed `badges.path` needs no approval, because it rides on the `badge` grant (§8.5). New
     `subjects` on a granted surface need approval again, like a new surface. An update whose `embed.hostGate` is no
     longer `"allowed"` ends a gated docking: the host stops docking the tab and offers "Open in a new window".
+  - Since 1.3: a changed section `icon` needs no approval; it is a public asset under the existing `sections`
+    capability. The host MAY copy it at an admin-initiated check, using the same asset rules as above.
 - **Search timeout.** The host enforces `min(search.timeoutMs, 1500)` ms.
 
 ## 12. Security requirements
@@ -1301,7 +1310,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
 - A3. Sends only granted types, within the size, text and rate limits (§6).
 - A4. Every path passes §9. Ignores navigation to the targets listed in §8.1.
 - A5. Sends `dock:location` on every navigation. Sends the live, rights-filtered `dock:sections` right after `welcome`,
-  and an empty list when signed out.
+  and an empty list when signed out. Since 1.3 an optional section icon is a same-origin path declared for that
+  section in the manifest; a runtime icon MUST NOT be used to grant access or to load an undeclared asset.
 - A6. Sends exactly one `dock:results` per search, within the timeout, with navigation items only and no secrets.
 - A7. With `shortcuts` granted, forwards Ctrl+K and doesn't open its own palette.
 - A8. Applies `theme` to the page only. Leaves `theme` out of its capabilities if it opts out.
@@ -1395,6 +1405,9 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   sends an arbitrary URL, an origin, another tab or a secret (§9.1). A host opening status sign-in in the docked tab
   MUST remember an app's valid `fullApp` report per exact paired origin and open the frame only for true; false
   and unknown stay top-level. It never sets the option itself.
+- H19. Since 1.3: when a host displays section icons, it uses only public assets declared for that section in the
+  manifest snapshot, fetches them under §11.4 and renders them as images, never inline SVG or HTML. It keeps labels
+  visible and may hide icons by preference; missing or invalid icons never hide the section itself.
 
 ## 17. Registered tokens
 
@@ -1515,6 +1528,8 @@ These are open sets. New values arrive with a document revision.
     proof (for example a host CLI or a separate channel) for approve-and-apply. §17 optionally enables passkey
     permissions for supported same-site https frames; older hosts still ignore them. §16 adds A22, A23 and H18.
     The host avoids overlays after welcome, and an app never loops a visit back from the same host's `Referer`.
+  - §8.2 and §11.2: optional, same-origin section icons, declared per section in the manifest and echoed in live
+    `dock:sections`. Hosts can hide them without hiding labels or affecting access; §16 adds H19.
 - **1.2.2** (2026-12-22). Clarification: §10.3 and §13.3 reconcile the approval page's CSP with its server-side
   303 return to the validated host origin. The form still posts to the app; other pages keep `form-action 'self'`.
   No wire or manifest change.
