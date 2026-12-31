@@ -595,20 +595,16 @@ tells its admin which tab already docks that origin.
      - The host MUST store and show what came back in the return's `fullApp`, never what it wished for. A wish that
        wasn't granted isn't an error, and the docking stands.
    - **`host_tab`, the tab's path.** Where the docked tab will be on the host, for example `/tab/SHIP`, so nobody has to
-     type it in the app. It's the same hint as §9.1's `host.tab`, with a stricter form. All of these MUST hold:
-     - 1 to 200 characters, the first is `/`, and there's no `//` anywhere;
-     - a **path only**: no scheme, host, user info, query (`?`) or fragment (`#`);
-     - only `A-Z a-z 0-9 - . _ ~ ! $ & ' ( ) * + , ; = : @ /`, and `%` followed by two hex digits;
-     - no segment that is `.` or `..`, also when its dots are written `%2e`;
-     - no percent-encoded slash, backslash or control character (`%2f`, `%5c`, `%00` to `%1f`, `%7f`, in either case).
-
-     A host whose tab path can't meet them leaves the parameter out, and never cuts or rewrites it to fit. The app MUST
-     check them all itself, and also keeps **its own list of what it accepts**, which may be narrower. It treats a value
-     that fails, or that was sent twice, as not sent: the pairing goes on. The app joins it only to the exact
-     `host_origin` of the same request, and shows it on the approval page as text. It never turns on redirects of
-     top-level visits by itself (§9.1): that stays the app admin's own choice. The app stores it with the approval, per
-     exact `host_origin`, and clears it on unpair. On a re-approval, a valid value replaces the stored one when the
-     admin allows, and a missing one leaves the stored one alone.
+     type it in the app. It follows exactly the rule for a tab reference in §9.1 (`host.tab`): at most 256 characters, one
+     leading `/`, no `//`, no backslash, no scheme, user info or host, no control characters, and no encoded slash right
+     after the leading one.
+     - It's a **hint only**. An invalid value, or one sent twice, is ignored, and the pairing goes on. A host whose tab
+       reference doesn't fit leaves it out, and never cuts it.
+     - The app MUST show it only as escaped text next to `host_origin`, and MUST only ever join it onto the paired
+       `host_origin`.
+     - It MUST NOT be a security input: it decides no grant, default, check or warning, and never turns on a redirect of
+       top-level visits, which stays the app admin's own choice (§9.1). An app MAY accept less than this rule allows.
+     - If the app keeps it, it keeps it with the approval for that exact `host_origin`, and clears it on unpair.
 
    **Parameters of another contract** (since 1.7). A host and an app that both implement another published contract MAY
    carry its parameters in the same start and return, so an admin approves once. The prefix `connect_` is registered for
@@ -1571,10 +1567,10 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   of: no wish, `fullApp` with another value or sent twice, http on either side, another site, a shared suffix from the
   list's private section, an IP address, a missing, an unreadable and an outdated list, a gated request, and a
   re-approval where it was off. An answer without the option stores it off, whatever the wish said.
-- A28. Since 1.7, with `host_tab`: checks every rule in §10.2 and its own list, treats a failing or repeated value as not
-  sent without refusing the pairing, joins it only to that request's `host_origin`, and never turns on a redirect of
-  top-level visits because of it. Tests cover `//other.example`, `https://other.example/`, `/tab/../x`, `/tab/%2e%2E/x`,
-  `/tab%2fx`, `/tab%5cx`, `/tab/x?y`, `/tab/x#y`, a control character, and 201 characters.
+- A28. Since 1.7, with `host_tab`: ignores a value that fails §9.1's rule, or that was sent twice, without refusing the
+  pairing. Shows it only as escaped text next to `host_origin`, joins it only onto that origin, and decides nothing
+  about access with it. Tests cover `//other.example`, `https://other.example/`, `/\other.example`, `/%2fother.example`,
+  a control character, 257 characters, and markup in the value (§10.2).
 - A29. Since 1.7: returns another contract's parameters only when the start carried that contract's own, and grants the
   same docking with and without them (§10.2).
 
@@ -1642,8 +1638,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
 - H22. Since 1.7, with the wish: sends `fullApp=1` only when its admin chose it, for an ungated pairing with both origins
   on https and on the same site by the full list (§13.1), and preselects it only then. Shows and stores what the app
   returned, never the wish, and docks normally when it wasn't granted (§10.2).
-- H23. Since 1.7, with `host_tab`: sends only the docked tab's own path, within every rule of §10.2, and leaves it out
-  when the path doesn't fit, never cut or rewritten.
+- H23. Since 1.7, with `host_tab`: sends only the docked tab's own reference, within §9.1's rule, and leaves it out when
+  it doesn't fit, never cut (§10.2).
 - H24. Since 1.7: accepts one return per `state`. After a check without a usable answer it repeats only the check, for the
   same admin and session, within the 10 minutes. It ignores another contract's parameters unless it sent that contract's
   own (§10.4).
@@ -1757,7 +1753,8 @@ These are open sets. New values arrive with a document revision.
 - **1.7.0** (2026-12-31). Two optional pairing parameters and one relaxation for apps. Wire version 1 and manifest format 1
   unchanged. Older hosts and apps pair exactly as before.
   - §10: the pairing start may carry `fullApp=1`, a wish that everything works inside the host, and `host_tab`, the docked
-    tab's path. Both are hints: the app's admin decides, and the app checks both itself.
+    tab's path. Both are hints: the app's admin decides the first, and
+    the second follows §9.1's rule for tab references and is never a security input.
   - §12.2 and §4: with that wish, full-app framing may start ticked on the approval page of a new pairing, only for an
     ungated https host on the same site by the app's own full Public Suffix List, on its own line with the consequence,
     and it can be unticked. A re-approval still never turns it on. The click guard, step-up and the second factor are as in
