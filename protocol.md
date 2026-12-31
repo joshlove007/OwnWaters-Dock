@@ -300,7 +300,7 @@ account page.
   value the page has settled on (a host name once the admin has finished typing it, say), never keystroke by keystroke.
 - **Granted per surface** at pairing (§10): the `surfaces` capability, plus each surface the admins approved.
 - **Who sees it.** The host shows a surface only to people who can open the app's docked tab, and `admin.user`, or
-  any surface that gets a subject, only in its own admin pages.
+  `admin.group` (since 1.4), or any surface that gets a subject, only in its own admin pages.
 - **The frame** has the same attributes as the docked tab's (§13.4): the same sandbox, extras, `allow`,
   `referrerpolicy` and `name`. It's loaded straight from the app origin plus the surface's `path`, with nothing added:
   the app knows which surface it is from its own route. The host labels the frame's box with the tab's name and icon.
@@ -795,8 +795,16 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
 - **In the tab or outside it.** The host opens the link in the app's docked tab, or in a new tab or window. Outside the
   docked tab it MUST add the query parameter `dock_standalone=1` (with `&` when the path already has a query), as §9.1
   says for every docked app it opens outside the frame, so the app doesn't send the admin straight back.
+- **A page that can't be framed.** Some pages are never framed (§12.2), for example one that sets a password without
+  full-app framing, and the host can't tell which from the manifest. To open a link in the docked tab the host sets the
+  frame's `src`, never `dock:navigate`, which the app ignores for such a page (§8.1). When no `dock:hello` arrives from
+  the new document as §7.6 describes, the host MUST NOT leave a blank frame: it shows a clear message with "Open in a
+  new window" for the same path, with `dock_standalone=1`.
 - **A hint, never authorization.** A visit is a normal visit: the app signs the person in and decides, with their own rights,
   whether to show anything. An `{id}` the person can't read, or that doesn't exist, looks the same as no rights.
+- **Visiting changes nothing.** The host chooses the id and loads the address, so opening a `manage` page MUST NOT change
+  or submit anything by itself. Any change needs an explicit action by the person on the page, protected against
+  cross-site requests.
 - **Surfaces still do the in-place work.** A host that shows `admin.user` or `admin.group` (§8.3) for the object shows
   the surface for quick actions and the `manage` link for "everything else".
 - A host ignores an entry that fails these rules, and the rest of the manifest still counts (§11.4).
@@ -1102,7 +1110,7 @@ Surface frames (§8.3) use the same attributes as the docked tab of their app.
 | If this is compromised… | …it can | …it can't |
 |---|---|---|
 | **The app** (server or scripts) | <ul><li>Write text into its own tab's sections, title, badge and palette group.</li><li>Change the host's `#<tab>/…` address with `replaceState`.</li><li>Ask for the palette while focused.</li><li>Show anything inside its own pane, including a fake "host sign-in" (users learn that the host never asks for its own password in a pane, §12.1).</li><li>With no `sandbox` (first-party), navigate the host's top window after a click.</li><li>With surfaces: show anything inside its surface boxes on the host's account and admin pages (each labelled with the tab's name), resize them within the host's clamp, and open its own docked tab at a path.</li></ul> | <ul><li>Read the host's DOM, storage or other tabs (cross-origin, `Origin-Agent-Cluster`).</li><li>Receive the host's session cookie (§13.5), unless the admin accepted the weaker-isolation exception at connect.</li><li>Toss cookies into the host, if the host uses `__Host-` cookies (§13.5).</li><li>Run code in the host, open windows through it, or reach other apps' messages.</li></ul> |
-| **The host** (server or scripts) | <ul><li>Point the frame at any app page by setting its `src` directly. The §8.1 denylist only governs `dock:navigate` messages. Pairing approval stays safe because the app makes it unframeable. Password and sensitive pages stay unframeable unless the app's admin enabled a §12.2 option for this host; with it, the click guard, step-up and second factor stand between steered clicks and a change. Sign-out and other actions are safe only if the app requires a POST with CSRF protection or a confirmation (§12.3).</li><li>Send any `subject` to an `admin.user` surface. The app resolves it with the signed-in admin's own rights, so it learns nothing the admin couldn't see in the app.</li><li>With `status` granted, read the §8.4 facts about the person in front of it, and about the accounts they may manage in the app where the app allows its admin areas for this host, while they have an app session.</li><li>Run `search` as the signed-in user, within the coverage the app's admin approved at pairing.</li><li>Cover the frame and steer clicks on non-sensitive pages.</li><li>Swap the pane for a look-alike of the app. Without a §12.2 option, a password prompt there stands out. With it, a look-alike password form in the pane is believable, and what's typed into it goes to the host, not the app: the option trades that cue away, which is why it's per host and the app's admin decides.</li></ul> | <ul><li>Read the app's pages, cookies or storage.</li><li>Receive the app's session (§13.5 no cross-delivery, which has no exception for apps; host-only `__Host-` recommended).</li><li>Make the app take a password in a frame, or run sensitive actions there, unless the app's admin enabled a §12.2 option for it.</li><li>Even with an option: read what's typed in the frame, or get past the app's click guard, step-up and second factor.</li><li>Pair with the app by itself (top-level approval by the app's admin).</li><li>Change the app's pairing list.</li></ul> |
+| **The host** (server or scripts) | <ul><li>Point the frame at any app page by setting its `src` directly. The §8.1 denylist only governs `dock:navigate` messages. Pairing approval stays safe because the app makes it unframeable. Password and sensitive pages stay unframeable unless the app's admin enabled a §12.2 option for this host; with it, the click guard, step-up and second factor stand between steered clicks and a change. Sign-out and other actions are safe only if the app requires a POST with CSRF protection or a confirmation (§12.3).</li><li>Send any `subject` to an `admin.user` or `admin.group` surface. The app resolves it with the signed-in admin's own rights, so it learns nothing the admin couldn't see in the app.</li><li>With `status` granted, read the §8.4 facts about the person in front of it, and about the accounts they may manage in the app where the app allows its admin areas for this host, while they have an app session.</li><li>Run `search` as the signed-in user, within the coverage the app's admin approved at pairing.</li><li>Cover the frame and steer clicks on non-sensitive pages.</li><li>Swap the pane for a look-alike of the app. Without a §12.2 option, a password prompt there stands out. With it, a look-alike password form in the pane is believable, and what's typed into it goes to the host, not the app: the option trades that cue away, which is why it's per host and the app's admin decides.</li></ul> | <ul><li>Read the app's pages, cookies or storage.</li><li>Receive the app's session (§13.5 no cross-delivery, which has no exception for apps; host-only `__Host-` recommended).</li><li>Make the app take a password in a frame, or run sensitive actions there, unless the app's admin enabled a §12.2 option for it.</li><li>Even with an option: read what's typed in the frame, or get past the app's click guard, step-up and second factor.</li><li>Pair with the app by itself (top-level approval by the app's admin).</li><li>Change the app's pairing list.</li></ul> |
 | **The pairing return** (forged) | Narrow grants, or start a check | Widen grants, or dock without the app's `frame-ancestors` |
 | **The host, in a gated docking** (§13.7, since 1.2) | <ul><li>Everything in the host row above.</li><li>Everything its gate could already do as the app's proxy, before any docking: read and change every page, request and response of the app, see the app's cookies and whatever is typed into its pages, in the frame or at the top level, and act as anyone who uses the app through it.</li><li>That includes the app's own approval page, which also passes through it: a compromised host server can hide the gated notice there, or approve a pairing as an app admin who uses the app through it.</li></ul> Gated docking adds nothing to that. | <ul><li>Get anything from docking it didn't already have as the proxy.</li><li>From its page scripts alone (a script injected into the host's pages, not its server): pair with the app, hide the trust level from an app's admin when the app knows which gate serves it (§10.3), or steer the app's top-level-only actions. A script that runs with an admin's host session and changes the gate's settings (to make the app framable, say) is as good as the host's server; the host stops docking the app when those settings change (§13.7), but the gate then serves it as configured.</li></ul> |
 | **The app, in a gated docking** | Everything in the app row above. | <ul><li>Receive the host's session or gate cookies, or plant them from its server: the gate strips them both ways (§13.5). That holds while the gate is really in its path; an app the outside proxy reaches directly gets the browser's cookies anyway, and could relay the gate proof (§13.7) to hide it. Its scripts can still toss a cookie under the name of a host sign-in cookie that has no `__Host-` prefix, as any sibling host can; that's harmless only where nothing of the host accepts such a cookie as a sign-in (§13.5).</li><li>Learn who's signed in from the gate, unless that gate app's identity headers are on, as before docking.</li><li>Get past the gate's access rule, which still applies to every request, or get anonymous requests through it.</li></ul> |
@@ -1392,7 +1400,7 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   someone else's. Validates a theme `accent` before deriving anything from it.
 - A19. With `badges` (since 1.2): §8.4's CORS, same-site, session and rate rules, `401` without a session, `no-store`,
   only the person's own badges, and at most 8 within the `dock:badge` limits (§8.5).
-- A20. With `subjects` on a surface: lists only the kinds it takes, treats a subject as a hint resolved with the
+- A20. With `subjects` on a surface, and for `admin.user` and `admin.group` whether they list any: lists only the kinds it takes, treats a subject as a hint resolved with the
   person's own rights, and shows the same "Not available here" for missing and forbidden subjects (§8.3).
 - A21. With `embed.hostGate: "allowed"`: refuses a gated pairing for an http or cross-site host, treats a pairing from
   a host whose gate it knows serves it as gated even without `gated=1`, answers `gated=1`,
@@ -1413,8 +1421,10 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   can check: its own admin's per-origin full-app setting and a valid `dock:welcome` from that origin. Without both,
   it applies the legacy rules; a gated approval never trusts a frame click as proof.
   The app's admin may hide the in-frame identity cue per host; that does not relax click guard, step-up or MFA.
-- A24. Since 1.4, with `manage`: each `user` and `group` template has `{id}` exactly once, and no value has a fragment.
-  The app authorizes every visit with the person's own rights, so a missing object and no rights look the same (§11.5).
+- A24. Since 1.4, with `manage`: each `user` and `group` template has `{id}` exactly once, the other values have no
+  `{id}`, and no value has a fragment. Opening a `manage` page changes and submits nothing by itself; any change needs an
+  explicit action on the page. The app authorizes every visit with the person's own rights, so a missing object and no
+  rights look the same (§11.5).
 
 **Host**
 - H1. Checks both origin and source for each tab. Never `null`, never `*`. Keeps effects to that tab (§6).
@@ -1469,7 +1479,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   visible and may hide icons by preference; missing or invalid icons never hide the section itself.
 - H20. Since 1.4, with `manage`: shows links only on admin pages and only to people who can open the docked tab;
   substitutes only a canonical lower-case `objectGUID` into the raw template, then checks the result under §9; never
-  fetches the link; adds `dock_standalone=1` when it opens one outside the docked tab; drops a bad entry without
+  fetches the link; adds `dock_standalone=1` when it opens one outside the docked tab; in the tab, sets the frame's
+  `src` and offers a new window with a clear message when the page doesn't come up; drops a bad entry without
   refusing the manifest; and shows a changed `manage` in the update diff without asking for approval (§11.4, §11.5).
 
 ## 17. Registered tokens
@@ -1584,6 +1595,8 @@ These are open sets. New values arrive with a document revision.
   - §11.4: a bad `manage` entry is dropped, not a reason to refuse the manifest, and a changed `manage` needs no new
     approval. §12.1 and H8 allow the `objectGUID` in a manage link. §16 adds A24 and H20.
   - §12.2: the gated bullet now points to §13.7's approve-and-apply rules.
+  - §11.5: opening a `manage` page changes nothing by itself, and a page that doesn't come up in the docked tab gets a
+    message with "Open in a new window". The schema refuses a fragment or `{id}` in the plain links.
 
 - **1.3.0** (2026-12-23). Additive, wire version 1 and manifest format 1 unchanged.
   - §12.2: optional full-app framing per exact paired host, decided by the app's admin. It exposes all ordinary and

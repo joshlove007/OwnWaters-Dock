@@ -126,9 +126,9 @@
       "properties": {
         "user": { "$ref": "#/$defs/idTemplate" },
         "group": { "$ref": "#/$defs/idTemplate" },
-        "users/new": { "$ref": "#/$defs/path" },
-        "groups/new": { "$ref": "#/$defs/path" },
-        "apps/connect": { "$ref": "#/$defs/path" }
+        "users/new": { "$ref": "#/$defs/plainPath" },
+        "groups/new": { "$ref": "#/$defs/plainPath" },
+        "apps/connect": { "$ref": "#/$defs/plainPath" }
       }
     },
     "status": {
@@ -169,6 +169,7 @@
   "$defs": {
     "token": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
     "idTemplate": { "allOf": [{ "$ref": "#/$defs/path" }, { "pattern": "^[^#]*[{]id[}][^#]*$" }, { "not": { "pattern": "[{]id[}].*[{]id[}]" } }] },
+    "plainPath": { "allOf": [{ "$ref": "#/$defs/path" }, { "pattern": "^[^#]*$" }, { "not": { "pattern": "[{]id[}]" } }] },
     "label": { "type": "string", "minLength": 1, "maxLength": 40 },
     "path": {
       "type": "string",
