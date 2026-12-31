@@ -114,7 +114,7 @@ All of these MUST hold:
   - One relaxation is allowed without a new wire version (since 1.6): §12.2 lets an app's framed step-up follow the
     app's own step-up setting, as at the top level. Hosts need no change for it. It never weakens the click guard, the
     visibility fallback, the second factor a step-up uses, or the rule that weakening the setting itself asks for a
-    new step-up for that change. Any other weakening of §12 needs its own revision with the same scrutiny.
+    new step-up for that change. Any other weakening of §12 needs its own revision with the same scrutiny. The same revision makes the click guard stricter (§12.2), which apps adopt with it.
   - One narrowing is allowed without a new wire version: a revision MAY withdraw a grantable browser permission
     (§17). Hosts then stop granting it and drop it from stored pairings, which only takes a feature away from the
     frame's `allow`.
@@ -883,12 +883,14 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
       frame visible for at least 500 ms; otherwise the submit doesn't go through. "Visible" means IntersectionObserver
       v2 reporting `isVisible` throughout. Where the browser can't report that (it can't see what covers the frame),
       the app MAY use intersection and page visibility instead, and then MUST ask for step-up on that submit even
-      where it otherwise wouldn't, whatever its own step-up setting says. That step-up is a new one for that submit: an earlier confirm, however recent, doesn't count. Since 1.6 the element the app observes MUST
-      contain both the control and the words that say what it does and to whom, fully in view; observing the button
-      alone isn't enough. For a pointer submit, the pointer MUST also have been over the control for 500 ms; a touch
-      tap can't show that, which stays a residual risk. For a keyboard submit, the control MUST have had focus for
-      500 ms, and a sensitive control MUST NOT be autofocused or be the form's default button. In a browser that never reports `isVisible`, every framed
+      where it otherwise wouldn't, whatever its own step-up setting says. That step-up is a new one for that submit:
+      an earlier confirm, however recent, doesn't count. In a browser that never reports `isVisible`, every framed
       sensitive submit therefore asks; an app SHOULD say so once, so people know why;
+    - since 1.6, apply these guard rules to every framed sensitive submit, in every browser: the element the app
+      observes contains both the control and the words that say what it does and to whom, fully in view (observing
+      the button alone isn't enough); for a pointer submit, the pointer has been over the control for 500 ms (a touch
+      tap can't show that, which stays a residual risk); for a keyboard submit, the control has had focus for 500 ms;
+      and no sensitive control is autofocused or the form's default button;
     - require step-up exactly when it would at the top level for the same person and action, under the app's own
       step-up setting (since 1.6: an app MAY let its admin turn step-up off, or set it per group of actions, and the
       frame follows that setting). Being framed MUST NOT remove a step-up the app would ask for at the top level, and
@@ -1634,8 +1636,11 @@ These are open sets. New values arrive with a document revision.
 
 ## Changes
 
-- **1.6.0** (2026-12-31). A relaxation of an app-side rule, not an additive change. Wire version 1 and manifest format
-  1 unchanged. No host change.
+- **1.6.0** (2026-12-31). One relaxation and a stricter click guard for apps. Wire version 1 and manifest format 1
+  unchanged. No host change.
+  - §12.2: stricter guard for every framed sensitive submit. The observed element holds the control and its words,
+    a pointer submit needs 500 ms over the control, a keyboard submit needs 500 ms of focus, and no sensitive control
+    is autofocused or the default button.
   - §12.2: in a frame, step-up follows the app's own step-up setting exactly as at the top level. An app may let its
     admin turn step-up off or set it per group of actions. Being framed neither removes nor adds a step-up, except the
     existing visibility fallback, which still asks whatever the setting says.
