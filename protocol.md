@@ -470,6 +470,13 @@ Both sides check every path in a message or in the manifest:
 
 A path that fails is ignored, together with the item that carries it.
 
+**No secrets in reported paths** (since 1.3). Every path an app reports to a host (`dock:location`, including the
+history hook's automatic reports, `dock:sections`, `dock:results` and the §9.1 references) MUST NOT carry
+credentials, password reset or recovery tokens, authorization codes, one-time links or other secrets. Before
+reporting, the app replaces such a path with a safe one (the page without the secret query values, or its section
+root). The secret stays on the app origin, for example in the app's own session or a same-origin continuation, so the
+operation can still finish in the frame. A host treats every reported path as visible to its users and its history.
+
 How HomePort writes deep links (informative):
 - `/#<url-encoded tab name>/<path>`. The tab name is percent-encoded, so its first literal `/` starts the path.
 - `/tab/<tab name>?at=<path>`, which survives a sign-in redirect.
@@ -509,6 +516,11 @@ doesn't offer a stable link omits them. The field names are not capabilities or 
   keeps top-level (pairing approval, third-party sign-in that refuses framing, or a popup/tab opened from the frame)
   back into the host. These visits stay at the app. The app must not rely on `Referer` to decide authorization; it
   is only a loop guard. Hosts SHOULD use `noopener` but not `noreferrer` when opening a docked app in a new window.
+- **Standalone escape.** `Referer` can be missing (`Referrer-Policy: no-referrer` or `same-origin` are allowed by
+  §13.3), so it can't be the only guard. A host that opens a docked app outside the frame ("Open in a new window")
+  MUST add the query parameter `dock_standalone=1` to the app path. An app MUST NOT redirect a top-level visit that
+  carries it, and SHOULD remember that choice on its own origin for the rest of that browser session. An app that
+  redirects top-level visits into the host MUST also show a visible "Stay here" option on the redirecting page.
 
 ## 10. Pairing
 
@@ -791,7 +803,8 @@ tells its admin which tab already docks that origin.
   than a refused frame. That includes the host's gate pages in a gated app's frame (§13.7).
 - Since 1.3 a host SHOULD NOT draw anything over a docked frame after `dock:welcome`: hints, banners, toasts or other
   overlays. They can cover a guarded button and break the app's click guard. Keep noncritical notices outside the
-  frame or in the host chrome; a modal the user explicitly opens can still cover it.
+  frame or in the host chrome; a modal the user explicitly opens can still cover it. The host's own loading cover
+  (§7.6) is the one exception: it may cover the frame until the first `dock:location` or 1.5 s, whichever comes first.
 - Not let its session, or any credential it accepts, reach the app's host. If a parent-domain cookie would, the host
   MUST say so at connect and require explicit acceptance (§13.5). §13.5 says how this reads for a gated docking.
 
