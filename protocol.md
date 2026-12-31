@@ -893,7 +893,8 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
     - require step-up exactly when it would at the top level for the same person and action, under the app's own
       step-up setting (since 1.6: an app MAY let its admin turn step-up off, or set it per group of actions, and the
       frame follows that setting). Being framed MUST NOT remove a step-up the app would ask for at the top level, and
-      the setting adds none beyond the visibility fallback above. A per-action step-up the app chooses under §12.3,
+      need not add one beyond the visibility fallback above; an app MAY still ask more in a frame. The app decides on
+      its server whether a step-up is needed and whether the guard passed, never from a value the page or host sends. A per-action step-up the app chooses under §12.3,
       and the independent proof §13.7 requires, are unaffected. Changing the step-up setting to a weaker choice, or
       turning it off, and changing which hosts may frame the app or what they may do there, are themselves sensitive
       submits that always ask for a fresh step-up, in a frame and at the top level. A step-up uses a second factor where the person has one. With only
@@ -1460,7 +1461,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   step-up off; an earlier confirm, however recent, doesn't count. Weakening or turning off the step-up setting always
   asks for a fresh step-up, and so does changing which hosts may frame the app. The observed element holds the control
   and its explanation, a pointer submit needs 500 ms over the control, and a keyboard submit needs 500 ms of focus with
-  no autofocused or default sensitive control. Tests show each case: a covered frame, a clipped explanation, a frame
+  no autofocused or default sensitive control. Every framed sensitive submit goes through the guard, a group the app
+  sets to always ask still asks in the frame, and the app decides on its server. Tests show each case: a covered frame, a clipped explanation, a frame
   visible for less than 500 ms, an unfocused document, an untrusted event, and a browser without `isVisible` both
   with step-up off and with a recent confirm that doesn't count. With step-up off,
   a framed sensitive submit in a browser that reports `isVisible` asks for nothing more than the top-level page would.
