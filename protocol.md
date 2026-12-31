@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Document revision | **1.4.0** (see [Changes](#changes)) |
+| Document revision | **1.5.0** (see [Changes](#changes)) |
 | Wire version | **1** |
-| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5) |
+| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5). Revision 1.5.0 adds the `changes` capability: an app's hint that it saved a user or group (§8.2) |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
 | Files | `protocol.md` (this document), `dock-app.schema.json` (manifest schema), `example-dock-app.json`, at the root of this repository; planned: `dock.js` (helper), `conformance.md` |
 | Where it lives | [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock), the Dock repository of OwnWaters. It moved here unchanged from HomePort's `docs/dock/` after revision 1.2.0 merged. Implementations link here rather than keep their own copy (a pinned copy may remain only as test data). Every link inside this repository is relative (§19) |
@@ -63,7 +63,8 @@ else keeps working.
    - Every capability is offered by the app, implemented by the host, and approved by the host's admin and the app's
      admin at pairing (§10).
    - Anything not granted is ignored.
-6. **Ignore the unknown.** Unknown message types, fields and tokens are ignored, never treated as errors.
+6. **Ignore the unknown.** Unknown message types, fields and tokens are ignored, never treated as errors, except where a
+   message's own row says otherwise (since 1.5, only `dock:changed`).
 7. **Isolation by default.** Host and app are separate origins with separate sessions, and neither sees the other's
    credentials (§13). In a gated docking (§13.7) the host, as the app's proxy, sees the app's traffic, credentials
    included; the app still never sees the host's.
@@ -128,6 +129,7 @@ All of these MUST hold:
 | `search` | host → app `dock:search`; app → host `dock:results` | Sends what the user types in the host's search to the app (§12.4) |
 | `shortcuts` | app → host `dock:shortcut` | Ctrl+K inside the app opens the host's palette |
 | `surfaces` | surface frames (§8.3): app → host `dock:resize` and `dock:open`; host → app `dock:context` | Granted per surface at pairing (§10). Since 1.1 |
+| `changes` | app → host `dock:changed` | A hint that the app saved a user or group, so the host reads its own copy again (§8.2). Since 1.5 |
 | `status` | the host's browser reads account status from the app over HTTP (§8.4), not `postMessage` | Read-only: the signed-in person's own, and the accounts they may manage in the app where it allows its admin areas for that host. Since 1.1 |
 
 `dock:hello` and `dock:welcome` are always allowed. A host MAY implement fewer capabilities than an app offers, and the
@@ -161,7 +163,7 @@ Every message is a plain, JSON-compatible object:
 - After the handshake, `type` belongs to a **granted** capability, or is `dock:hello` or `dock:welcome`.
 - The serialized size is at most **16 KiB**.
 - Fields have the types and limits below. A field with the wrong type drops the whole message. Unknown fields are
-  ignored.
+  ignored, except where a message's own row says otherwise (since 1.5, only `dock:changed`, §8.2).
 
 **Text.** This applies to labels, titles and details. The receiver:
 - replaces tab, LF and CR with a space, and removes the other C0 and C1 control characters;
@@ -215,6 +217,7 @@ Text MUST be rendered as text only, for example with `textContent`, never as HTM
 | `dock:navigate` | 4 a second |
 | `dock:resize` | 10 a second, per surface frame |
 | `dock:open` | 2 a second, per app origin |
+| `dock:changed` (since 1.5) | 2 a second, per frame. Unlike the other rows, what's limited beyond that is the host's reads, not the messages: §8.2 |
 
 ## 7. Handshake
 
@@ -276,6 +279,7 @@ Text MUST be rendered as text only, for example with `textContent`, never as HTM
 | `dock:shortcut` | `name`: `"search"` | `shortcuts` | <ul><li>The app sends it on Ctrl+K (Cmd+K on Apple systems) instead of opening its own palette. On Apple systems, plain Ctrl+K inside a text field is left alone.</li><li>The host opens its palette only while that frame has focus.</li></ul> |
 | `dock:resize` | `height` (integer, CSS pixels) | `surfaces` | <ul><li>Surface frames only. The content height the surface needs.</li><li>The host sets the frame's height, clamped to at least the surface's `minHeight` and at most a maximum of its own (4,000 px RECOMMENDED).</li><li>It never changes the frame's width or position, so a surface can't grow over the host's own UI.</li></ul> |
 | `dock:open` | `path` (§9) | `surfaces` | <ul><li>Surface frames only. "Show this page in the app's docked tab", for example from an "All security settings" link.</li><li>The host checks the path (§9) and opens the tab that docks this app origin at that path, the way it follows its own deep links: through `dock:navigate` when that tab is loaded and granted `navigate` (so the app's §8.1 denylist applies), otherwise by loading the tab's frame at that path.</li><li>The host ignores it when the person can't open such a tab. It never navigates the host's own window anywhere else.</li></ul> |
+| `dock:changed` | `kind`: `"user"` or `"group"`; `id`: that object's `objectGUID` (§6) | `changes` | <ul><li>Since 1.5. The app sends it from the docked tab or a surface frame **only after a save has committed** in its directory. For a user or group that was created, changed, enabled, disabled, unlocked, had its password reset, or was deleted, it names that object. For a membership change it names the group. One message per save is enough, because the host's read covers every object that changed (below). The app sends at most 2 a second per frame: it keeps the latest unsent hint and sends it when it may, rather than dropping it, and it may fold several saves into one message. It never names who did it, what changed, or any value. An app whose directory has no `objectGUID` doesn't send it (§17).</li><li>App to host only. The host accepts it only under §6's receiving rules: from that frame's `contentWindow`, from the paired origin, after the handshake, with `changes` granted, and only while that frame belongs to the host's current signed-in session.</li><li>**Strict fields**, the one exception to §2.6 and §6: the message has exactly `dock`, `type`, `kind` and `id`. `kind` is exactly `user` or `group`, and `id` matches §6's `objectGUID` form. Anything else, an extra field included, drops the message silently. So `dock:changed` can never gain a field in 1.x without older hosts dropping it; a later need gets a new message type.</li><li>It's **a hint, never data or authorization**. The host never shows the message or trusts it. Its server treats a relayed hint as untrusted input from that signed-in user, who could send it without any frame. It reads the app's directory again with its own credential, and that read MUST pick up every object that changed since its last read, not only the hinted one (for example the directory feed's `changes`, OwnWaters C24, which has no per-object read) and follows that read's rules for deleted, missing or hidden objects.</li><li>**Reads are capped at the host's server, per app**, not per frame: it coalesces every pending hint for that app, from all frames, tabs and people, into one read, at most one every 2 seconds, and keeps the app's own read limits with room for its scheduled reads. A hint that arrives inside the window is never just dropped: it's folded into one trailing read when the window reopens.</li><li>**No existence leak.** What the person sees afterwards follows their own rights in the host, as any ordinary read would. Nothing visible (a toast, a refresh, a timing difference they can observe) depends on whether the hint matched an object.</li><li>**Fresh reads.** The first read that starts after the app sent the hint MUST return the committed state. An app that caches that read gets there by expiring the cache when the save commits, never by editing or removing cached entries, so deletion records and complete snapshots are kept. It MUST NOT offer callers a header, parameter or flag that skips the cache.</li><li>Without `changes` on either side nothing is sent, and the host reads again on its own schedule, for example when the frame closes.</li></ul> |
 
 ### 8.3 Surfaces
 
@@ -305,7 +309,7 @@ account page.
   `referrerpolicy` and `name`. It's loaded straight from the app origin plus the surface's `path`, with nothing added:
   the app knows which surface it is from its own route. The host labels the frame's box with the tab's name and icon.
 - **Handshake.** Each frame runs its own handshake per document (§7.8). The welcome's `granted` lists `surfaces`, plus
-  `theme` when granted; the other capabilities don't apply in a surface frame, and the host ignores their messages
+  `theme` when granted, and since 1.5 `changes` when granted; the other capabilities don't apply in a surface frame, and the host ignores their messages
   from it. The host omits `host.tab` and `host.tabPath` for a surface frame. Then the host sends `dock:context`.
 - **Size.** The frame starts at `minHeight`, and follows `dock:resize` within the host's clamp. It's as wide as the
   host's layout makes it.
@@ -1109,7 +1113,7 @@ Surface frames (§8.3) use the same attributes as the docked tab of their app.
 
 | If this is compromised… | …it can | …it can't |
 |---|---|---|
-| **The app** (server or scripts) | <ul><li>Write text into its own tab's sections, title, badge and palette group.</li><li>Change the host's `#<tab>/…` address with `replaceState`.</li><li>Ask for the palette while focused.</li><li>Show anything inside its own pane, including a fake "host sign-in" (users learn that the host never asks for its own password in a pane, §12.1).</li><li>With no `sandbox` (first-party), navigate the host's top window after a click.</li><li>With surfaces: show anything inside its surface boxes on the host's account and admin pages (each labelled with the tab's name), resize them within the host's clamp, and open its own docked tab at a path.</li></ul> | <ul><li>Read the host's DOM, storage or other tabs (cross-origin, `Origin-Agent-Cluster`).</li><li>Receive the host's session cookie (§13.5), unless the admin accepted the weaker-isolation exception at connect.</li><li>Toss cookies into the host, if the host uses `__Host-` cookies (§13.5).</li><li>Run code in the host, open windows through it, or reach other apps' messages.</li></ul> |
+| **The app** (server or scripts) | <ul><li>Write text into its own tab's sections, title, badge and palette group.</li><li>Change the host's `#<tab>/…` address with `replaceState`.</li><li>Ask for the palette while focused.</li><li>Show anything inside its own pane, including a fake "host sign-in" (users learn that the host never asks for its own password in a pane, §12.1).</li><li>With no `sandbox` (first-party), navigate the host's top window after a click.</li><li>With surfaces: show anything inside its surface boxes on the host's account and admin pages (each labelled with the tab's name), resize them within the host's clamp, and open its own docked tab at a path.</li><li>With `changes` (since 1.5): make the host read the app's directory again, within the host's per-app cap (§8.2). It learns nothing from that read.</li></ul> | <ul><li>Read the host's DOM, storage or other tabs (cross-origin, `Origin-Agent-Cluster`).</li><li>Receive the host's session cookie (§13.5), unless the admin accepted the weaker-isolation exception at connect.</li><li>Toss cookies into the host, if the host uses `__Host-` cookies (§13.5).</li><li>Run code in the host, open windows through it, or reach other apps' messages.</li></ul> |
 | **The host** (server or scripts) | <ul><li>Point the frame at any app page by setting its `src` directly. The §8.1 denylist only governs `dock:navigate` messages. Pairing approval stays safe because the app makes it unframeable. Password and sensitive pages stay unframeable unless the app's admin enabled a §12.2 option for this host; with it, the click guard, step-up and second factor stand between steered clicks and a change. Sign-out and other actions are safe only if the app requires a POST with CSRF protection or a confirmation (§12.3).</li><li>Send any `subject` to an `admin.user` or `admin.group` surface. The app resolves it with the signed-in admin's own rights, so it learns nothing the admin couldn't see in the app.</li><li>With `status` granted, read the §8.4 facts about the person in front of it, and about the accounts they may manage in the app where the app allows its admin areas for this host, while they have an app session.</li><li>Run `search` as the signed-in user, within the coverage the app's admin approved at pairing.</li><li>Cover the frame and steer clicks on non-sensitive pages.</li><li>Swap the pane for a look-alike of the app. Without a §12.2 option, a password prompt there stands out. With it, a look-alike password form in the pane is believable, and what's typed into it goes to the host, not the app: the option trades that cue away, which is why it's per host and the app's admin decides.</li></ul> | <ul><li>Read the app's pages, cookies or storage.</li><li>Receive the app's session (§13.5 no cross-delivery, which has no exception for apps; host-only `__Host-` recommended).</li><li>Make the app take a password in a frame, or run sensitive actions there, unless the app's admin enabled a §12.2 option for it.</li><li>Even with an option: read what's typed in the frame, or get past the app's click guard, step-up and second factor.</li><li>Pair with the app by itself (top-level approval by the app's admin).</li><li>Change the app's pairing list.</li></ul> |
 | **The pairing return** (forged) | Narrow grants, or start a check | Widen grants, or dock without the app's `frame-ancestors` |
 | **The host, in a gated docking** (§13.7, since 1.2) | <ul><li>Everything in the host row above.</li><li>Everything its gate could already do as the app's proxy, before any docking: read and change every page, request and response of the app, see the app's cookies and whatever is typed into its pages, in the frame or at the top level, and act as anyone who uses the app through it.</li><li>That includes the app's own approval page, which also passes through it: a compromised host server can hide the gated notice there, or approve a pairing as an app admin who uses the app through it.</li></ul> Gated docking adds nothing to that. | <ul><li>Get anything from docking it didn't already have as the proxy.</li><li>From its page scripts alone (a script injected into the host's pages, not its server): pair with the app, hide the trust level from an app's admin when the app knows which gate serves it (§10.3), or steer the app's top-level-only actions. A script that runs with an admin's host session and changes the gate's settings (to make the app framable, say) is as good as the host's server; the host stops docking the app when those settings change (§13.7), but the gate then serves it as configured.</li></ul> |
@@ -1425,6 +1429,10 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   `{id}`, and no value has a fragment. Opening a `manage` page changes and submits nothing by itself; any change needs an
   explicit action on the page. The app authorizes every visit with the person's own rights, so a missing object and no
   rights look the same (§11.5).
+- A25. Since 1.5, with `changes`: sends `dock:changed` only after the save committed, with exactly `dock`, `type`, `kind`
+  (`user` or `group`) and a lower-case `objectGUID`, after every committed save, either on its own or folded into a later hint, at most
+  2 a second per frame, keeping the latest unsent hint instead of dropping it, and not at all without `objectGUID`; and the first directory read that starts after the hint returns the committed
+  state, by expiring any cache and never editing it, with no caller-controlled way to skip the cache (§8.2).
 
 **Host**
 - H1. Checks both origin and source for each tab. Never `null`, never `*`. Keeps effects to that tab (§6).
@@ -1482,6 +1490,11 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   fetches the link; adds `dock_standalone=1` when it opens one outside the docked tab; in the tab, sets the frame's
   `src` and offers a new window with a clear message when the page doesn't come up; drops a bad entry without
   refusing the manifest; and shows a changed `manage` in the update diff without asking for approval (§11.4, §11.5).
+- H21. Since 1.5, with `changes`: accepts `dock:changed` only from that frame's window and paired origin in the current
+  session, at most 2 a second per frame; drops it silently for any other `kind`, a malformed `id` or an extra field;
+  never shows or trusts it, and treats it on its server as untrusted input from that person; coalesces hints per app at
+  its server into at most one read every 2 seconds that picks up every changed object, not only the hinted one, with a trailing read instead of a drop, within the app's read
+  limits; and shows nothing that depends on whether the hint matched (§6, §8.2).
 
 ## 17. Registered tokens
 
@@ -1489,7 +1502,7 @@ These are open sets. New values arrive with a document revision.
 
 | Set | Values in 1.2 |
 |---|---|
-| Capabilities | `theme`, `navigate`, `sections`, `badge`, `search`, `shortcuts`; since 1.1 `surfaces` and `status`. Since 1.2 `badge` also covers the badges read (§8.5) |
+| Capabilities | `theme`, `navigate`, `sections`, `badge`, `search`, `shortcuts`; since 1.1 `surfaces` and `status`. Since 1.2 `badge` also covers the badges read (§8.5). Since 1.5 `changes` |
 | Surface names (since 1.1) | `account.profile`, `account.security`, `admin.user`; since 1.4 `admin.group`. Hosts ignore names they don't know. Since 1.2, names outside this set are app-namespaced (§8.3), and `account.` and `admin.` stay reserved for standard names. Known so far: `rigging.wire` (Rigging: wire an app up; takes `container`, `project` and `hostname`) |
 | `subject.kind` (since 1.1) | `user` (`id`: the directory object's `objectGUID`, §6). Since 1.4, `group` (`id`: the group's `objectGUID`, for `admin.group`). A host whose directory has no `objectGUID` (OpenLDAP's `entryUUID`, say) doesn't send a `user` or `group` subject, and shows no `user` or `group` manage link (§11.5). Since 1.2, for surfaces that list them (§8.3): `container` (a container's name, never its id), `project` (a project's name) and `hostname` (a DNS name), with the forms in §6 |
 | `embed.hostGate` (since 1.2) | `refused` (the default) and `allowed` (§13.7) |
@@ -1586,6 +1599,15 @@ These are open sets. New values arrive with a document revision.
 - **Stable identifiers.** The schema's `$id` is a URN, so it doesn't change when the folder moves.
 
 ## Changes
+
+- **1.5.0** (2026-12-31). Additive, wire version 1 and manifest format 1 unchanged.
+  - §5, §8.2, §8.3 and §17: a `changes` capability and an app → host `dock:changed { kind, id }` from the docked tab or
+    a surface frame, a hint that the app saved, deleted or changed the membership of a user or group. The app paces
+    itself to 2 a second per frame and keeps its latest unsent hint.
+  - §8.2: the host never trusts or shows it, reads again with its own credential, coalesces hints per app at its server
+    with a trailing read, and shows nothing that depends on a match. The first read after the hint returns the
+    committed state; a cache is expired, never edited, with no cache-skip option for callers.
+  - §2.6 and §6: `dock:changed` is the one message with strict fields. §6 Rates, §13.6 and §16 (A25, H21) follow.
 
 - **1.4.0** (2026-12-30). Additive, wire version 1 and manifest format 1 unchanged.
   - §6, §8.1, §8.3, §12.1 and §17: a standard surface `admin.group` (one group's actions, for a host's group editor),
