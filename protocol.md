@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Document revision | **1.5.0** (see [Changes](#changes)) |
+| Document revision | **1.6.0** (see [Changes](#changes)) |
 | Wire version | **1** |
-| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5). Revision 1.5.0 adds the `changes` capability: an app's hint that it saved a user or group (§8.2) |
+| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5). Revision 1.5.0 adds the `changes` capability: an app's hint that it saved a user or group (§8.2). Revision 1.6.0 lets framed step-up follow the app's own step-up setting, keeping the click guard (§12.2) |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
 | Files | `protocol.md` (this document), `dock-app.schema.json` (manifest schema), `example-dock-app.json`, at the root of this repository; planned: `dock.js` (helper), `conformance.md` |
 | Where it lives | [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock), the Dock repository of OwnWaters. It moved here unchanged from HomePort's `docs/dock/` after revision 1.2.0 merged. Implementations link here rather than keep their own copy (a pinned copy may remain only as test data). Every link inside this repository is relative (§19) |
@@ -111,6 +111,10 @@ All of these MUST hold:
   - Revisions are additive only: new optional messages, fields, capabilities or registered tokens.
   - They never change the wire version, because receivers ignore what they don't know.
   - A third number (`1.0.1`) marks clarifications of existing text, with no new message, field or token.
+  - One relaxation is allowed without a new wire version (since 1.6): §12.2 lets an app's framed step-up follow the
+    app's own step-up setting, as at the top level. Hosts need no change for it. It never weakens the click guard, the
+    visibility fallback, the second factor a step-up uses, or the rule that weakening the setting itself asks for a
+    new step-up for that change. Any other weakening of §12 needs its own revision with the same scrutiny. The same revision makes the click guard stricter (§12.2), which apps adopt with it.
   - One narrowing is allowed without a new wire version: a revision MAY withdraw a grantable browser permission
     (§17). Hosts then stop granting it and drop it from stored pairings, which only takes a feature away from the
     frame's `allow`.
@@ -879,12 +883,29 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
       frame visible for at least 500 ms; otherwise the submit doesn't go through. "Visible" means IntersectionObserver
       v2 reporting `isVisible` throughout. Where the browser can't report that (it can't see what covers the frame),
       the app MAY use intersection and page visibility instead, and then MUST ask for step-up on that submit even
-      where it otherwise wouldn't;
-    - require step-up as it would at the top level, plus a second factor where the person has one. With only
+      where it otherwise wouldn't, whatever its own step-up setting says. That step-up is a new one for that submit:
+      an earlier confirm, however recent, doesn't count. In a browser that never reports `isVisible`, every framed
+      sensitive submit therefore asks; an app SHOULD say so once, so people know why;
+    - since 1.6, apply these guard rules to every framed sensitive submit, in every browser: the element the app
+      observes contains both the control and the words that say what it does and to whom, fully in view (observing
+      the button alone isn't enough); for a pointer submit, the pointer has been over the control for 500 ms (a touch
+      tap can't show that, which stays a residual risk); for a keyboard submit, the control has had focus for 500 ms;
+      and no sensitive control is autofocused or the form's default button;
+    - require step-up exactly when it would at the top level for the same person and action, under the app's own
+      step-up setting (since 1.6: an app MAY let its admin turn step-up off, or set it per group of actions, and the
+      frame follows that setting). Being framed MUST NOT remove a step-up the app would ask for at the top level, and
+      need not add one beyond the visibility fallback above; an app MAY still ask more in a frame. The app decides on its server whether a step-up is needed, from its own setting and record of confirms, never from
+      what the page or host holds. The guard can only be observed in the page: the server acts on a framed sensitive
+      submit only with the app's own page script reporting that the guard passed, bound to that one submit (for example a
+      single-use token), treats a missing report as a failed one, and never takes the result from the host, the URL or a
+      stored client value. A per-action step-up the app chooses under §12.3,
+      and the independent proof §13.7 requires, are unaffected. Changing the step-up setting to a weaker choice, or
+      turning it off, and changing which hosts may frame the app or what they may do there, are themselves sensitive
+      submits that always ask for a new step-up for that change, in a frame and at the top level. A step-up uses a second factor where the person has one. With only
       this 1.1 option, when that factor can't run in the frame (a passkey or security key, §17), the action falls
       back to the top-level flow; full-app framing instead follows the 1.3 factor rule below;
     - keep its pairing approval page never framed; without full-app framing, also keep the settings that change
-      framing or admin trust, first-run setup and session-revocation links never framed;
+      framing, admin trust or step-up (since 1.6), first-run setup and session-revocation links never framed;
     - still ignore host `dock:navigate` to sign-in, links that set a password, registration, pairing, the other
       never-framed pages above, and sign-out (§8.1);
     - inside a frame, replace each never-framed page with a button that opens it at the top level, also when the app
@@ -913,8 +934,10 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
     flow; it MUST NOT mislabel its own sign-in or an action it can frame as unframeable. For a framed third-party
     flow the provider must allow it and it must work; the app otherwise falls back to top-level and returns to the
     frame where possible.
-  - The same guards as the 1.1 exception apply to sensitive submits; a trusted click or keyboard event, a focused
-    document and 500 ms of visibility; step-up as at top level, plus a second factor where the person has one.
+  - The same guards as the 1.1 exception apply to sensitive submits: a trusted click or keyboard event, a focused
+    document and 500 ms of visibility, with the step-up fallback where visibility can't be proven; and step-up
+    exactly when the app would ask at the top level (since 1.6, under its own setting), with a second factor where the
+    person has one.
     An app MUST NOT bypass its own MFA requirement merely because a host is opted in. If the chosen factor can't
     run in that browser/frame, it MUST offer another enrolled factor when possible (passkeys can be granted as in
     §17), or clearly refuse that operation rather than lower security. It MUST enforce CSRF and its normal
@@ -925,8 +948,9 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
     of the paired host when its security settings are changed. The app's admin MAY turn off the cue for that exact
     host (on by default), and MUST retain the choice separately from the host's own settings; the host cannot
     turn it off. If shown, the cue SHOULD not be dismissible while the sensitive action is in progress; it may
-    be hidden for the host by the app's admin. The click guard, step-up and a second factor (when enrolled) still
-    protect these actions and MUST NOT be weakened when the cue is hidden.
+    be hidden for the host by the app's admin. The click guard, and step-up with a second factor (when enrolled)
+    wherever the app's setting or the visibility fallback asks for it, still protect these actions and MUST NOT be
+    weakened when the cue is hidden.
   - For a gated app (§13.7), the proxy can see and change anything it serves; an in-frame UI or click guard cannot
     prove an approval against it. Without full-app framing for that host, the 1.2 rule is unchanged: approve-and-apply
     actions stay at the top level, and independent proof is a SHOULD. A gated app that enables full-app framing for
@@ -1114,7 +1138,7 @@ Surface frames (§8.3) use the same attributes as the docked tab of their app.
 | If this is compromised… | …it can | …it can't |
 |---|---|---|
 | **The app** (server or scripts) | <ul><li>Write text into its own tab's sections, title, badge and palette group.</li><li>Change the host's `#<tab>/…` address with `replaceState`.</li><li>Ask for the palette while focused.</li><li>Show anything inside its own pane, including a fake "host sign-in" (users learn that the host never asks for its own password in a pane, §12.1).</li><li>With no `sandbox` (first-party), navigate the host's top window after a click.</li><li>With surfaces: show anything inside its surface boxes on the host's account and admin pages (each labelled with the tab's name), resize them within the host's clamp, and open its own docked tab at a path.</li><li>With `changes` (since 1.5): make the host read the app's directory again, within the host's per-app cap (§8.2). It learns nothing from that read.</li></ul> | <ul><li>Read the host's DOM, storage or other tabs (cross-origin, `Origin-Agent-Cluster`).</li><li>Receive the host's session cookie (§13.5), unless the admin accepted the weaker-isolation exception at connect.</li><li>Toss cookies into the host, if the host uses `__Host-` cookies (§13.5).</li><li>Run code in the host, open windows through it, or reach other apps' messages.</li></ul> |
-| **The host** (server or scripts) | <ul><li>Point the frame at any app page by setting its `src` directly. The §8.1 denylist only governs `dock:navigate` messages. Pairing approval stays safe because the app makes it unframeable. Password and sensitive pages stay unframeable unless the app's admin enabled a §12.2 option for this host; with it, the click guard, step-up and second factor stand between steered clicks and a change. Sign-out and other actions are safe only if the app requires a POST with CSRF protection or a confirmation (§12.3).</li><li>Send any `subject` to an `admin.user` or `admin.group` surface. The app resolves it with the signed-in admin's own rights, so it learns nothing the admin couldn't see in the app.</li><li>With `status` granted, read the §8.4 facts about the person in front of it, and about the accounts they may manage in the app where the app allows its admin areas for this host, while they have an app session.</li><li>Run `search` as the signed-in user, within the coverage the app's admin approved at pairing.</li><li>Cover the frame and steer clicks on non-sensitive pages.</li><li>Swap the pane for a look-alike of the app. Without a §12.2 option, a password prompt there stands out. With it, a look-alike password form in the pane is believable, and what's typed into it goes to the host, not the app: the option trades that cue away, which is why it's per host and the app's admin decides.</li></ul> | <ul><li>Read the app's pages, cookies or storage.</li><li>Receive the app's session (§13.5 no cross-delivery, which has no exception for apps; host-only `__Host-` recommended).</li><li>Make the app take a password in a frame, or run sensitive actions there, unless the app's admin enabled a §12.2 option for it.</li><li>Even with an option: read what's typed in the frame, or get past the app's click guard, step-up and second factor.</li><li>Pair with the app by itself (top-level approval by the app's admin).</li><li>Change the app's pairing list.</li></ul> |
+| **The host** (server or scripts) | <ul><li>Point the frame at any app page by setting its `src` directly. The §8.1 denylist only governs `dock:navigate` messages. Pairing approval stays safe because the app makes it unframeable. Password and sensitive pages stay unframeable unless the app's admin enabled a §12.2 option for this host; with it, the click guard stands between steered clicks and a change, with step-up and a second factor wherever the app's setting or the visibility fallback asks for them (§12.2). Sign-out and other actions are safe only if the app requires a POST with CSRF protection or a confirmation (§12.3).</li><li>Send any `subject` to an `admin.user` or `admin.group` surface. The app resolves it with the signed-in admin's own rights, so it learns nothing the admin couldn't see in the app.</li><li>With `status` granted, read the §8.4 facts about the person in front of it, and about the accounts they may manage in the app where the app allows its admin areas for this host, while they have an app session.</li><li>Run `search` as the signed-in user, within the coverage the app's admin approved at pairing.</li><li>Cover the frame and steer clicks on non-sensitive pages.</li><li>Swap the pane for a look-alike of the app. Without a §12.2 option, a password prompt there stands out. With it, a look-alike password form in the pane is believable, and what's typed into it goes to the host, not the app: the option trades that cue away, which is why it's per host and the app's admin decides.</li></ul> | <ul><li>Read the app's pages, cookies or storage.</li><li>Receive the app's session (§13.5 no cross-delivery, which has no exception for apps; host-only `__Host-` recommended).</li><li>Make the app take a password in a frame, or run sensitive actions there, unless the app's admin enabled a §12.2 option for it.</li><li>Even with an option: read what's typed in the frame, or get past the app's click guard, or the step-up and second factor where the app asks for them.</li><li>Pair with the app by itself (top-level approval by the app's admin).</li><li>Change the app's pairing list.</li></ul> |
 | **The pairing return** (forged) | Narrow grants, or start a check | Widen grants, or dock without the app's `frame-ancestors` |
 | **The host, in a gated docking** (§13.7, since 1.2) | <ul><li>Everything in the host row above.</li><li>Everything its gate could already do as the app's proxy, before any docking: read and change every page, request and response of the app, see the app's cookies and whatever is typed into its pages, in the frame or at the top level, and act as anyone who uses the app through it.</li><li>That includes the app's own approval page, which also passes through it: a compromised host server can hide the gated notice there, or approve a pairing as an app admin who uses the app through it.</li></ul> Gated docking adds nothing to that. | <ul><li>Get anything from docking it didn't already have as the proxy.</li><li>From its page scripts alone (a script injected into the host's pages, not its server): pair with the app, hide the trust level from an app's admin when the app knows which gate serves it (§10.3), or steer the app's top-level-only actions. A script that runs with an admin's host session and changes the gate's settings (to make the app framable, say) is as good as the host's server; the host stops docking the app when those settings change (§13.7), but the gate then serves it as configured.</li></ul> |
 | **The app, in a gated docking** | Everything in the app row above. | <ul><li>Receive the host's session or gate cookies, or plant them from its server: the gate strips them both ways (§13.5). That holds while the gate is really in its path; an app the outside proxy reaches directly gets the browser's cookies anyway, and could relay the gate proof (§13.7) to hide it. Its scripts can still toss a cookie under the name of a host sign-in cookie that has no `__Host-` prefix, as any sibling host can; that's harmless only where nothing of the host accepts such a cookie as a sign-in (§13.5).</li><li>Learn who's signed in from the gate, unless that gate app's identity headers are on, as before docking.</li><li>Get past the gate's access rule, which still applies to every request, or get anonymous requests through it.</li></ul> |
@@ -1391,6 +1415,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   click guard, step-up and second factor. With full-app framing (since 1.3), trust settings, setup, revocation,
   delegation, imports and secret actions are available in the frame with those guards. Pairing approval stays
   top-level; a gated app with full-app framing for that host still needs independent proof for approvals (§13.7).
+  Since 1.6, step-up in the frame follows the app's own setting exactly as at the top level, except the visibility
+  fallback (A26).
 - A13. Never loads host code. `dock.js` is vendored and pinned.
 - A14. Sends the §13.3 headers. Its session cookie is `HttpOnly`, `Secure` and `SameSite=Lax` or `Strict`, and never reaches the host's host (§13.5); host-only `__Host-` is recommended.
 - A15. Standalone, and when framed without a Dock host, works as before.
@@ -1433,6 +1459,17 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   (`user` or `group`) and a lower-case `objectGUID`, after every committed save, either on its own or folded into a later hint, at most
   2 a second per frame, keeping the latest unsent hint instead of dropping it, and not at all without `objectGUID`; and the first directory read that starts after the hint returns the committed
   state, by expiring any cache and never editing it, with no caller-controlled way to skip the cache (§8.2).
+- A26. Since 1.6, with a §12.2 option on for a host: every framed sensitive submit has the click guard (a trusted
+  event, a focused document and 500 ms of visibility) and refuses the submit without it, whatever the step-up setting.
+  Where the browser can't report IntersectionObserver v2 `isVisible`, that submit asks for a new step-up even with
+  step-up off; an earlier confirm, however recent, doesn't count. Weakening or turning off the step-up setting always
+  asks for a new step-up for that change, and so does changing which hosts may frame the app. The observed element holds the control
+  and its explanation, a pointer submit needs 500 ms over the control, and a keyboard submit needs 500 ms of focus with
+  no autofocused or default sensitive control. Every framed sensitive submit goes through the guard (a test checks every control that can make one, not only samples), a group the app
+  sets to always ask still asks in the frame, and the app decides on its server. Tests show each case: a covered frame, a clipped explanation, a frame
+  visible for less than 500 ms, a pointer over the control or keyboard focus for less than 500 ms, an unfocused document, an untrusted event, and a browser without `isVisible` both
+  with step-up off and with a recent confirm that doesn't count. With step-up off,
+  a framed sensitive submit in a browser that reports `isVisible` asks for nothing more than the top-level page would.
 
 **Host**
 - H1. Checks both origin and source for each tab. Never `null`, never `*`. Keeps effects to that tab (§6).
@@ -1599,6 +1636,19 @@ These are open sets. New values arrive with a document revision.
 - **Stable identifiers.** The schema's `$id` is a URN, so it doesn't change when the folder moves.
 
 ## Changes
+
+- **1.6.0** (2026-12-31). One relaxation and a stricter click guard for apps. Wire version 1 and manifest format 1
+  unchanged. No host change.
+  - §12.2: stricter guard for every framed sensitive submit. The observed element holds the control and its words,
+    a pointer submit needs 500 ms over the control, a keyboard submit needs 500 ms of focus, and no sensitive control
+    is autofocused or the default button.
+  - §12.2: in a frame, step-up follows the app's own step-up setting exactly as at the top level. An app may let its
+    admin turn step-up off or set it per group of actions. Being framed never removes a step-up, and need not add one beyond the
+    existing visibility fallback, which still asks whatever the setting says; an app MAY ask more in a frame.
+  - §12.2: the click guard (trusted event, focused document, 500 ms of visibility) stays on every framed sensitive
+    submit in every setting.
+  - §4: a revision may change an app-side rule the host can't observe that only governs when the app asks its user to
+    confirm. §16 adds A26, and A12 follows.
 
 - **1.5.0** (2026-12-31). Additive, wire version 1 and manifest format 1 unchanged.
   - §5, §8.2, §8.3 and §17: a `changes` capability and an app → host `dock:changed { kind, id }` from the docked tab or
