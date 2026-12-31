@@ -1098,8 +1098,11 @@ compromised host has the app's traffic either way; a compromised app still doesn
     default rule `*` when nothing matches, as browsers do. The **site** is that suffix plus one label. A name that is
     itself a public suffix has no site.
   - Two origins are on the same site when both have a site and the two are equal.
-  - The list ships with the app or is refreshed by its server, never by a visitor's browser. It's **outdated** when the
-    date in its own `VERSION` line is more than **365 days** ago, or can't be read. From 180 days on, the
+  - The list ships with the app or is refreshed by its server, never by a visitor's browser. Its **date** is
+    the one in its own `VERSION` line, as in the copy on publicsuffix.org. For a copy without that line, such as the one
+    in the list's GitHub repository, it's the date of the pinned upstream commit, which the app or host MUST ship together with the
+    list. It's never the date of a build, a download or a file. The list is **outdated** when its date is more than
+    **365 days** ago, or there's no date at all. From 180 days on, the
     app or host that uses it MUST show its own admin a warning that the list is getting old and an update brings a new
     one; until 365 days it still counts. A missing, unreadable or outdated list
     answers "not known", which everywhere counts as **not** the same site. That can untick a box or leave out a wish, and
@@ -1579,7 +1582,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
 - A29. Since 1.7: returns another contract's parameters only when the start carried that contract's own, and grants the
   same docking with and without them (§10.2).
 - A30. Since 1.7, when it uses the list rule: at 179 days old the list counts without a warning, from 180 to 365 it
-  counts and the app's admin sees a warning, and from 366 it's outdated and counts as not known (§13.1).
+  counts and the app's admin sees a warning, and from 366 it's outdated and counts as not known. Tests cover a list dated by its `VERSION` line, one without that
+  line dated by its shipped upstream commit date, and one with neither, which counts as not known (§13.1).
 
 **Host**
 - H1. Checks both origin and source for each tab. Never `null`, never `*`. Keeps effects to that tab (§6).
@@ -1654,7 +1658,7 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   that another session of the same admin, another admin, and a repeat after the 10 minutes are refused, that a failed
   repeat leaves the tab and its grants as they were, and that a repeat can't widen what the return approved (§10.4).
 - H26. Since 1.7, when it uses the list rule: warns its admin once the list is 180 days old, and counts it as
-  outdated after 365 (§13.1).
+  outdated after 365 or without a date (§13.1).
 
 ## 17. Registered tokens
 
@@ -1772,7 +1776,7 @@ These are open sets. New values arrive with a document revision.
     and it can be unticked. A re-approval still never turns it on. The click guard, step-up and the second factor are as in
     1.6.
   - §13.1: what "same site" means where a default depends on it, with the full list, an age limit (a warning from
-    180 days on, outdated after 365) and examples.
+    180 days on, outdated after 365), where the list's date comes from, and examples.
   - §10.2 and §17: other published contracts may carry parameters in the same start and return, under a registered prefix.
     `connect_` is the first. They never change what a pairing grants, and never carry a secret.
   - §10.4: "used once" is about the return. The host may repeat its own check on an accepted return within the 10 minutes,
