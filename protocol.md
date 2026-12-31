@@ -111,8 +111,10 @@ All of these MUST hold:
   - Revisions are additive only: new optional messages, fields, capabilities or registered tokens.
   - They never change the wire version, because receivers ignore what they don't know.
   - A third number (`1.0.1`) marks clarifications of existing text, with no new message, field or token.
-  - Since 1.6, a revision MAY also change an app-side rule that the host can't observe and that only governs when the
-    app itself asks its user to confirm (§12.2). Hosts need no change for it.
+  - One relaxation is allowed without a new wire version (since 1.6): §12.2 lets an app's framed step-up follow the
+    app's own step-up setting, as at the top level. Hosts need no change for it. It never weakens the click guard, the
+    visibility fallback, the second factor a step-up uses, or the rule that weakening the setting itself asks for a
+    fresh step-up. Any other weakening of §12 needs its own revision with the same scrutiny.
   - One narrowing is allowed without a new wire version: a revision MAY withdraw a grantable browser permission
     (§17). Hosts then stop granting it and drop it from stored pairings, which only takes a feature away from the
     frame's `allow`.
@@ -886,8 +888,11 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
       sensitive submit therefore asks; an app SHOULD say so once, so people know why;
     - require step-up exactly when it would at the top level for the same person and action, under the app's own
       step-up setting (since 1.6: an app MAY let its admin turn step-up off, or set it per group of actions, and the
-      frame follows that setting). Being framed MUST NOT remove a step-up the app would ask for at the top level,
-      and adds none beyond the visibility fallback above. A step-up uses a second factor where the person has one. With only
+      frame follows that setting). Being framed MUST NOT remove a step-up the app would ask for at the top level, and
+      the setting adds none beyond the visibility fallback above. A per-action step-up the app chooses under §12.3,
+      and the independent proof §13.7 requires, are unaffected. Changing the step-up setting to a weaker choice, or
+      turning it off, is itself a sensitive submit that always asks for a fresh step-up, in a frame and at the top
+      level. A step-up uses a second factor where the person has one. With only
       this 1.1 option, when that factor can't run in the frame (a passkey or security key, §17), the action falls
       back to the top-level flow; full-app framing instead follows the 1.3 factor rule below;
     - keep its pairing approval page never framed; without full-app framing, also keep the settings that change
@@ -1400,7 +1405,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   click guard, step-up and second factor. With full-app framing (since 1.3), trust settings, setup, revocation,
   delegation, imports and secret actions are available in the frame with those guards. Pairing approval stays
   top-level; a gated app with full-app framing for that host still needs independent proof for approvals (§13.7).
-  Since 1.6, step-up in the frame follows the app's own setting exactly as at the top level.
+  Since 1.6, step-up in the frame follows the app's own setting exactly as at the top level, except the visibility
+  fallback (A26).
 - A13. Never loads host code. `dock.js` is vendored and pinned.
 - A14. Sends the §13.3 headers. Its session cookie is `HttpOnly`, `Secure` and `SameSite=Lax` or `Strict`, and never reaches the host's host (§13.5); host-only `__Host-` is recommended.
 - A15. Standalone, and when framed without a Dock host, works as before.
@@ -1445,8 +1451,9 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   state, by expiring any cache and never editing it, with no caller-controlled way to skip the cache (§8.2).
 - A26. Since 1.6, with a §12.2 option on for a host: every framed sensitive submit has the click guard (a trusted
   event, a focused document and 500 ms of visibility) and refuses the submit without it, whatever the step-up setting.
-  Where the browser can't report IntersectionObserver v2 `isVisible`, that submit asks for step-up even with step-up
-  off. Tests show each case: a covered frame, an untrusted event and a browser without `isVisible`. With step-up off,
+  Where the browser can't report IntersectionObserver v2 `isVisible`, that submit asks for a new step-up even with
+  step-up off; an earlier confirm, however recent, doesn't count. Weakening or turning off the step-up setting always
+  asks for a fresh step-up. Tests show each case: a covered frame, an untrusted event and a browser without `isVisible`. With step-up off,
   a framed sensitive submit in a browser that reports `isVisible` asks for nothing more than the top-level page would.
 
 **Host**
@@ -1615,7 +1622,8 @@ These are open sets. New values arrive with a document revision.
 
 ## Changes
 
-- **1.6.0** (2026-12-31). Wire version 1 and manifest format 1 unchanged. No host change.
+- **1.6.0** (2026-12-31). A relaxation of an app-side rule, not an additive change. Wire version 1 and manifest format
+  1 unchanged. No host change.
   - §12.2: in a frame, step-up follows the app's own step-up setting exactly as at the top level. An app may let its
     admin turn step-up off or set it per group of actions. Being framed neither removes nor adds a step-up, except the
     existing visibility fallback, which still asks whatever the setting says.
