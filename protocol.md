@@ -1587,7 +1587,7 @@ These are open sets. New values arrive with a document revision.
 
 ## Changes
 
-- **1.4.0** (draft). Additive, wire version 1 and manifest format 1 unchanged.
+- **1.4.0** (2026-12-30). Additive, wire version 1 and manifest format 1 unchanged.
   - §6, §8.1, §8.3, §12.1 and §17: a standard surface `admin.group` (one group's actions, for a host's group editor),
     taking a `group` subject, an `objectGUID` like `user`'s.
   - §11.2 and §11.5: an optional manifest `manage` object with link templates: `user` and `group` (with `{id}` = the
