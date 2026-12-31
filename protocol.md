@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Document revision | **1.3.0** (see [Changes](#changes)) |
+| Document revision | **1.4.0** (see [Changes](#changes)) |
 | Wire version | **1** |
 | Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1) |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
@@ -286,15 +286,16 @@ account page.
 - **Declared** in the manifest's `surfaces` (§11.2): a name, the path of the page, a `minHeight` and, since 1.2, the
   `subjects` it takes.
   - Standard names (§17): `account.profile` (the signed-in person's profile details), `account.security` (their
-    password and sign-in security) and `admin.user` (one person's directory actions, for the host's user editor).
+    password and sign-in security), `admin.user` (one person's directory actions, for the host's user editor) and, since
+    1.4, `admin.group` (one group's directory actions, for the host's group editor).
   - **App-namespaced names** (since 1.2). Any other name starts with a label the app owns and a dot, such as
     Rigging's `rigging.wire` (wire an app up), never with `account.` or `admin.`, which stay for standard names.
   - A host shows a surface only where its own page has a place for that name, and ignores names it doesn't know. The
     host decides where a surface appears, never the app. For example, a host that knows `rigging.wire` may show it
     in its "Add app" panel, with the host name being added as the subject.
 - **Subjects** (since 1.2). A surface entry MAY list `subjects`, the kinds of subject it takes (§17): `container`,
-  `project` or `hostname`. `user` is taken only by `admin.user`, which takes it whether it lists it or not, and
-  `account.*` take
+  `project` or `hostname`. `user` is taken only by `admin.user`, which takes it whether it lists it or not, `group`
+  (since 1.4) is taken only by `admin.group`, which takes it the same way, and `account.*` take
   none. The host sends `dock:context` a subject only of a kind the surface takes (§8.1), and only a complete, valid
   value the page has settled on (a host name once the admin has finished typing it, say), never keystroke by keystroke.
 - **Granted per surface** at pairing (§10): the `surfaces` capability, plus each surface the admins approved.
@@ -698,6 +699,7 @@ tells its admin which tab already docks that origin.
 | `links` | ≤ 8 of `{ rel, path, label? }` | Well-known pages (`account`, `password`, `help`, `status`, and since 1.1 `signin`) a host may link to from its own UI |
 | `search` | `{ maxResults: 1-20, timeoutMs: 100-1500, minQueryLength: 1-10 }` | Defaults: 10, 1,000, 2 |
 | `surfaces` | object, ≤ 8 entries: `{ "<surface name>": { path, minHeight?, subjects? } }`. `minHeight`: 0-2,000, default 80. `subjects`: 1-4 subject kinds (§17), since 1.2 | The app's surfaces (§8.3). Display only: no `requires`, and the app decides what each shows. `subjects` lists the kinds of `dock:context` subject a surface takes. Since 1.1 |
+| `manage` | object, ≤ 8 entries of `{ "<name>": "<template>" }`, since 1.4 | Where the host sends an admin to manage something in the app, as **links only** (§11.5). Names: `user` and `group` (each a template with `{id}` exactly once), and `users/new`, `groups/new` and `apps/connect` (each a plain path). Unknown names are ignored. It grants nothing: the app authorizes whoever arrives |
 | `status` | `{ path }` | Where the host's browser reads account status (§8.4). Since 1.1 |
 | `badges` | `{ path }`, no query or fragment | Where the host's browser reads the app's badges while its tab isn't loaded (§8.5). Since 1.2 |
 | `pairing.url` | path | The approval page (§10) |
@@ -716,6 +718,26 @@ tells its admin which tab already docks that origin.
   section still shows normally, without an icon; it MUST NOT fetch an icon path from a live message that is absent
   from that section's manifest snapshot. A host that doesn't implement section icons ignores the field.
 - The JSON Schema is `dock-app.schema.json`, and `example-dock-app.json` is an illustrative example, including fields that are planned for SHIP rather than live.
+
+### 11.5 Manage links (since 1.4)
+
+`manage` lets a host's admin pages link to the app's own pages for an object or a task, without knowing the app's URLs.
+It is the manifest's answer to "where do I manage this?", and a link is all it is.
+
+- **Templates.** Each value is an app path (§9) with no fragment. `user` and `group` MUST contain the literal `{id}`
+  exactly once, in the pathname or the query. The host substitutes the object's `objectGUID` (§6, lower case), through
+  `encodeURIComponent`, never anything else: no names, no other values. The other names take no placeholder: `users/new`
+  (create a person), `groups/new` (create a group) and `apps/connect` (connect another app, for example to sign in with
+  the app).
+- **A host shows a link only where it has a place for it**, for example "Manage in SHIP" on its own user and group pages, or
+  "New user" in its admin menu, and only to people who may use its admin pages. It opens the resolved path in the docked tab
+  (through §9.1's tab reference where it has one), or in a new tab. It never fetches the link, and never sends the app anything
+  but the visit itself.
+- **A hint, never authorization.** A visit is a normal visit: the app signs the person in and decides, with their own rights,
+  whether to show anything. An `{id}` the person can't read, or that doesn't exist, looks the same as no rights.
+- **Surfaces still do the in-place work.** A host that shows `admin.user` or `admin.group` (§8.3) for the object shows
+  the surface for quick actions and the `manage` link for "everything else".
+- A host ignores a template that fails these rules, and the rest of the manifest still counts.
 
 ### 11.3 Serving rules (app)
 - The manifest response SHOULD send:
@@ -1438,7 +1460,7 @@ These are open sets. New values arrive with a document revision.
 | Set | Values in 1.2 |
 |---|---|
 | Capabilities | `theme`, `navigate`, `sections`, `badge`, `search`, `shortcuts`; since 1.1 `surfaces` and `status`. Since 1.2 `badge` also covers the badges read (§8.5) |
-| Surface names (since 1.1) | `account.profile`, `account.security`, `admin.user`. Hosts ignore names they don't know. Since 1.2, names outside this set are app-namespaced (§8.3), and `account.` and `admin.` stay reserved for standard names. Known so far: `rigging.wire` (Rigging: wire an app up; takes `container`, `project` and `hostname`) |
+| Surface names (since 1.1) | `account.profile`, `account.security`, `admin.user`; since 1.4 `admin.group`. Hosts ignore names they don't know. Since 1.2, names outside this set are app-namespaced (§8.3), and `account.` and `admin.` stay reserved for standard names. Known so far: `rigging.wire` (Rigging: wire an app up; takes `container`, `project` and `hostname`) |
 | `subject.kind` (since 1.1) | `user` (`id`: the directory object's `objectGUID`, §6). A host whose directory has no `objectGUID` (OpenLDAP's `entryUUID`, say) doesn't send a `user` subject. Since 1.2, for surfaces that list them (§8.3): `container` (a container's name, never its id), `project` (a project's name) and `hostname` (a DNS name), with the forms in §6 |
 | `embed.hostGate` (since 1.2) | `refused` (the default) and `allowed` (§13.7) |
 | Result `kind` | `page`, `person`, `user`, `group`, `device`, `document`, `media`, `item`. Unknown kinds are grouped under the token itself. **`action` is reserved and MUST NOT be used in 1.x** |
@@ -1534,6 +1556,12 @@ These are open sets. New values arrive with a document revision.
 - **Stable identifiers.** The schema's `$id` is a URN, so it doesn't change when the folder moves.
 
 ## Changes
+
+- **1.4.0** (draft). Additive, wire version 1 and manifest format 1 unchanged.
+  - §8.3 and §17: a standard surface `admin.group` (one group's actions, for a host's group editor), taking a `group`
+    subject, an `objectGUID` like `user`'s.
+  - §11.2 and §11.5: an optional manifest `manage` object with link templates: `user` and `group` (with `{id}` = the
+    object's `objectGUID`), `users/new`, `groups/new` and `apps/connect`. Links only; the app authorizes.
 
 - **1.3.0** (2026-12-23). Additive, wire version 1 and manifest format 1 unchanged.
   - §12.2: optional full-app framing per exact paired host, decided by the app's admin. It exposes all ordinary and
