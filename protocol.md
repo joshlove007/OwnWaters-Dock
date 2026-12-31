@@ -198,7 +198,7 @@ Text MUST be rendered as text only, for example with `textContent`, never as HTM
 | `host.tab`, `host.tabPath` (since 1.3) | A string of at most 256 characters, checked as a host-relative reference (§9.1); `tabPath` contains the literal `{path}` exactly once |
 | `fullApp` (since 1.3) | Boolean in `dock:hello` (the app's current per-host framing choice); in pairing returns, only the literal `1` means true, `0` means false, and missing or other values mean unknown |
 | `status` ids | 100 a request |
-| `subject.id` | By `kind` (§17). `user`: the object's `objectGUID` in the 36-character form `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`, lower case, in the byte order Windows and .NET (`new Guid(byte[])`) use: the first three groups are little-endian. The stored bytes `01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10` are written `04030201-0605-0807-090a-0b0c0d0e0f10`. Since 1.2: `container`, the container's name as Docker shows it, without a leading `/`, case-sensitive (`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`), never its id, which changes whenever the container is recreated. A name is unique on one Docker host only: an app that sees it on several asks which one, inside the surface; `project`, an id as for ids and tokens above; `hostname`, a DNS name of at most 253 characters, lower case, without a trailing dot or a port, internationalised names in their `xn--` form, each label 1 to 63 of `a-z`, `0-9` and `-`, not starting or ending with `-`, and not an IP address (the last label isn't all digits) |
+| `subject.id` | By `kind` (§17). `user` and, since 1.4, `group`: the object's `objectGUID` in the 36-character form `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`, lower case, in the byte order Windows and .NET (`new Guid(byte[])`) use: the first three groups are little-endian. The stored bytes `01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10` are written `04030201-0605-0807-090a-0b0c0d0e0f10`. Since 1.2: `container`, the container's name as Docker shows it, without a leading `/`, case-sensitive (`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`), never its id, which changes whenever the container is recreated. A name is unique on one Docker host only: an app that sees it on several asks which one, inside the surface; `project`, an id as for ids and tokens above; `hostname`, a DNS name of at most 253 characters, lower case, without a trailing dot or a port, internationalised names in their `xn--` form, each label 1 to 63 of `a-z`, `0-9` and `-`, not starting or ending with `-`, and not an IP address (the last label isn't all digits) |
 | `subjects` (a surface's, §8.3) | 4 kinds |
 | badges in a badges read (§8.5) | 8 |
 
@@ -262,7 +262,7 @@ Text MUST be rendered as text only, for example with `textContent`, never as HTM
 | `dock:theme` | `mode`: `"light"` or `"dark"`; `accent?` (since 1.1) | `theme` | <ul><li>Applies the mode to this page only, without changing the app's stored preference.</li><li>The host resolves its own "system" setting before sending.</li><li>`accent` is the host's accent colour, `#rrggbb` in lower case (§6). The app derives its own accent tokens from it, keeping its contrast rules, and ignores a value that doesn't match. Without it, the app uses its own accent.</li></ul> |
 | `dock:navigate` | `path` (§9) | `navigate` | <ul><li>Validates the path (§9), then navigates inside the app; otherwise ignores it.</li><li>The app MUST ignore host navigation to:<ul><li>its pairing approval page, including the page where it decides whether to frame the host (§10);</li><li>third-party sign-in the provider refuses to frame;</li><li>sign-out; this is a host-initiated action, not a ban on the app's own sign-out button in a frame;</li><li>an action parameter that opens a dialog or acts by itself (for example `?do=`);</li><li>without full-app framing (§12.2), all password-taking and other never-framed pages as in §12.2; with the 1.1 exception only, its own password-change and account pages are allowed, but sign-in, links that set a password and registration stay denied.</li></ul></li><li>With full-app framing, the app MAY navigate to its own sign-in, registration, password reset, setup, trust settings and session revocation, subject to its own authorization and the limits on host-initiated actions above.</li></ul> |
 | `dock:search` | `requestId`, `query` | `search` | <ul><li>Searches **as the signed-in user, with their rights**, within the coverage the app's admin approved at pairing.</li><li>Replies with exactly one `dock:results` within the manifest's `search.timeoutMs`, or not at all.</li><li>MUST NOT log or store the query.</li></ul> |
-| `dock:context` | `surface` (a surface name), `subject?: { kind, id }` | `surfaces` | <ul><li>Surface frames only (§8.3). The host sends it right after `welcome`, and again whenever the subject on screen changes.</li><li>`subject` names the object the host's admin page is about: for `admin.user`, the directory object, for example the user open in its user editor, by `objectGUID` (`kind: "user"`). Since 1.2, a surface that lists `subjects` in the manifest (§8.3) may get a subject of one of those kinds: `container`, `project` or `hostname` (§6, §17), for example the host name being added in the host's "Add app" panel.</li><li>The host sends a subject only of a kind the surface takes, and only from its admin pages; never to `account.*` surfaces, where the subject is whoever is signed in to the app.</li><li>It's a **hint, never authorization**: the app resolves it with the signed-in person's own rights.</li><li>The app re-renders. There's no reply, so the host learns nothing about the subject from it.</li></ul> |
+| `dock:context` | `surface` (a surface name), `subject?: { kind, id }` | `surfaces` | <ul><li>Surface frames only (§8.3). The host sends it right after `welcome`, and again whenever the subject on screen changes.</li><li>`subject` names the object the host's admin page is about: for `admin.user`, the directory object, for example the user open in its user editor, by `objectGUID` (`kind: "user"`); since 1.4, for `admin.group`, the group, for example the one open in its group editor, by `objectGUID` (`kind: "group"`). Since 1.2, a surface that lists `subjects` in the manifest (§8.3) may get a subject of one of those kinds: `container`, `project` or `hostname` (§6, §17), for example the host name being added in the host's "Add app" panel.</li><li>The host sends a subject only of a kind the surface takes, and only from its admin pages; never to `account.*` surfaces, where the subject is whoever is signed in to the app.</li><li>It's a **hint, never authorization**: the app resolves it with the signed-in person's own rights.</li><li>The app re-renders. There's no reply, so the host learns nothing about the subject from it.</li></ul> |
 
 ### 8.2 App → host
 
@@ -753,7 +753,9 @@ tells its admin which tab already docks that origin.
 - **Size and format.**
   - Read at most **64 KiB**, then abort.
   - Require `application/json` and UTF-8, and parse strictly (no comments or trailing commas).
-  - Validate against the schema and the limits.
+  - Validate against the schema and the limits. Since 1.4 there is one exception: each `manage` entry that fails
+    §11.5 is dropped before validating, and the host still connects. A `manage` that isn't an object, or has more than
+    8 entries, fails like anything else.
   - On any error, tell the admin and don't connect.
 - **Caching.**
   - The host stores a **snapshot** at connect time and uses only that.
@@ -770,6 +772,8 @@ tells its admin which tab already docks that origin.
     longer `"allowed"` ends a gated docking: the host stops docking the tab and offers "Open in a new window".
   - Since 1.3: a changed section `icon` needs no approval; it is a public asset under the existing `sections`
     capability. The host MAY copy it at an admin-initiated check, using the same asset rules as above.
+  - Since 1.4: a new, changed or removed `manage` entry needs no approval, because it grants nothing, but the "Check
+    for updates" diff shows it.
 - **Search timeout.** The host enforces `min(search.timeoutMs, 1500)` ms.
 
 ### 11.5 Manage links (since 1.4)
@@ -778,19 +782,24 @@ tells its admin which tab already docks that origin.
 It is the manifest's answer to "where do I manage this?", and a link is all it is.
 
 - **Templates.** Each value is an app path (§9) with no fragment. `user` and `group` MUST contain the literal `{id}`
-  exactly once, in the pathname or the query. The host substitutes the object's `objectGUID` (§6, lower case), through
-  `encodeURIComponent`, never anything else: no names, no other values. The other names take no placeholder: `users/new`
-  (create a person), `groups/new` (create a group) and `apps/connect` (connect another app, for example to sign in with
-  the app).
-- **A host shows a link only where it has a place for it**, for example "Manage in SHIP" on its own user and group pages, or
-  "New user" in its admin menu, and only to people who may use its admin pages. It opens the resolved path in the docked tab
-  (through §9.1's tab reference where it has one), or in a new tab. It never fetches the link, and never sends the app anything
-  but the visit itself.
+  exactly once, in the pathname or the query. The other names take no placeholder: `users/new` (create a person),
+  `groups/new` (create a group) and `apps/connect` (connect another app, for example to sign in with the app).
+- **Substitute, then check.** The host finds `{id}` in the raw string, replaces it with the object's `objectGUID`, and
+  only then checks the result under §9 and uses the resolved path and query. Checking the template first would turn
+  `{id}` into `%7Bid%7D`. The only value it substitutes is a canonical lower-case GUID (§6):
+  `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`, never a name or anything else. An object without
+  one gets no link, and a result that fails §9 is ignored.
+- **A host shows a link only where it has a place for it**, for example "Manage in SHIP" on its own user and group pages,
+  or "New user" in its admin menu, and, as with surfaces (§8.3), only on its admin pages and only to people who can open
+  the app's docked tab. It never fetches the link, and never sends the app anything but the visit itself.
+- **In the tab or outside it.** The host opens the link in the app's docked tab, or in a new tab or window. Outside the
+  docked tab it MUST add the query parameter `dock_standalone=1` (with `&` when the path already has a query), as §9.1
+  says for every docked app it opens outside the frame, so the app doesn't send the admin straight back.
 - **A hint, never authorization.** A visit is a normal visit: the app signs the person in and decides, with their own rights,
   whether to show anything. An `{id}` the person can't read, or that doesn't exist, looks the same as no rights.
 - **Surfaces still do the in-place work.** A host that shows `admin.user` or `admin.group` (§8.3) for the object shows
   the surface for quick actions and the `manage` link for "everything else".
-- A host ignores a template that fails these rules, and the rest of the manifest still counts.
+- A host ignores an entry that fails these rules, and the rest of the manifest still counts (§11.4).
 
 ## 12. Security requirements
 
@@ -804,9 +813,12 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
   - `dock:context`'s (§8.1) names the object an admin page of the host is about, and goes only to a granted surface
     frame that takes its kind, never to `account.*` surfaces. For `admin.user` it's a directory object's `objectGUID`
     (§6), which may be the admin's own account; since 1.2 it may also be a `container`, `project` or `hostname` id
-    for a surface that lists that kind;
+    for a surface that lists that kind. Since 1.4, for `admin.group` it's a directory group's `objectGUID`;
   - `dock:welcome`'s names the host's signed-in person by `objectGUID`, as an account-mismatch hint, only for
     directory accounts and only when the host's admin chose it at pairing.
+
+  Since 1.4, a `manage` link (§11.5) puts one person's or group's `objectGUID` in the app's URL, only when an admin
+  opens it.
 
   A `status` read (§8.4) sends the `objectGUID`s on an admin page of the host, from the admin's browser to an app
   granted `status`. For a gated docking (§13.7), the gate names the signed-in person to the app in `Remote-*`
@@ -928,8 +940,8 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
   `self` plus only accounts the person may manage where the app allows its admin areas for that host, and only the
   listed fields. Answer badges reads (§8.5) the same way, with the person's own badges only.
 - With `embed.hostGate: "allowed"` (since 1.2), accept a gated pairing only as §10.3 says, record it as gated, and
-  enforce the separate proof requirement for approve-and-apply actions in §13.7. The UI may be framed under
-  full-app framing; the click itself never proves approval.
+  follow §13.7's approve-and-apply rules. The UI may be framed under full-app framing; the click itself never proves
+  approval.
 - Keep `dock:results` to names and kind-level details, with no secrets (passwords, keys, recovery data) and no sensitive
   attributes.
 
@@ -1401,6 +1413,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   can check: its own admin's per-origin full-app setting and a valid `dock:welcome` from that origin. Without both,
   it applies the legacy rules; a gated approval never trusts a frame click as proof.
   The app's admin may hide the in-frame identity cue per host; that does not relax click guard, step-up or MFA.
+- A24. Since 1.4, with `manage`: each `user` and `group` template has `{id}` exactly once, and no value has a fragment.
+  The app authorizes every visit with the person's own rights, so a missing object and no rights look the same (§11.5).
 
 **Host**
 - H1. Checks both origin and source for each tab. Never `null`, never `*`. Keeps effects to that tab (§6).
@@ -1413,7 +1427,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
 - H6. Pairing: `state` is bound to the admin and session, used once and short-lived. The credential-free framing check is
   the proof.
 - H7. Iframe attributes as in §13.4. Never the host's own origin.
-- H8. Sends no user identity or other tabs' data to apps, apart from the `subject`s and `status` reads §12.1 allows.
+- H8. Sends no user identity or other tabs' data to apps, apart from the `subject`s, `status` reads and, since 1.4,
+  the `objectGUID` in a manage link an admin opens, as §12.1 allows.
   Search queries go only to granted apps (§12.4).
 - H9. Its session cookie is `HttpOnly`, `Secure` and `SameSite=Lax`, or `Strict` only if it pairs apps on its own site alone (§13.5), and never reaches the app's host (§13.5), or the
   admin accepted the weaker-isolation exception explicitly at connect and the pairing is shown as "weaker isolation",
@@ -1452,6 +1467,10 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
 - H19. Since 1.3: when a host displays section icons, it uses only public assets declared for that section in the
   manifest snapshot, fetches them under §11.4 and renders them as images, never inline SVG or HTML. It keeps labels
   visible and may hide icons by preference; missing or invalid icons never hide the section itself.
+- H20. Since 1.4, with `manage`: shows links only on admin pages and only to people who can open the docked tab;
+  substitutes only a canonical lower-case `objectGUID` into the raw template, then checks the result under §9; never
+  fetches the link; adds `dock_standalone=1` when it opens one outside the docked tab; drops a bad entry without
+  refusing the manifest; and shows a changed `manage` in the update diff without asking for approval (§11.4, §11.5).
 
 ## 17. Registered tokens
 
@@ -1461,7 +1480,7 @@ These are open sets. New values arrive with a document revision.
 |---|---|
 | Capabilities | `theme`, `navigate`, `sections`, `badge`, `search`, `shortcuts`; since 1.1 `surfaces` and `status`. Since 1.2 `badge` also covers the badges read (§8.5) |
 | Surface names (since 1.1) | `account.profile`, `account.security`, `admin.user`; since 1.4 `admin.group`. Hosts ignore names they don't know. Since 1.2, names outside this set are app-namespaced (§8.3), and `account.` and `admin.` stay reserved for standard names. Known so far: `rigging.wire` (Rigging: wire an app up; takes `container`, `project` and `hostname`) |
-| `subject.kind` (since 1.1) | `user` (`id`: the directory object's `objectGUID`, §6). A host whose directory has no `objectGUID` (OpenLDAP's `entryUUID`, say) doesn't send a `user` subject. Since 1.2, for surfaces that list them (§8.3): `container` (a container's name, never its id), `project` (a project's name) and `hostname` (a DNS name), with the forms in §6 |
+| `subject.kind` (since 1.1) | `user` (`id`: the directory object's `objectGUID`, §6). Since 1.4, `group` (`id`: the group's `objectGUID`, for `admin.group`). A host whose directory has no `objectGUID` (OpenLDAP's `entryUUID`, say) doesn't send a `user` or `group` subject, and shows no `user` or `group` manage link (§11.5). Since 1.2, for surfaces that list them (§8.3): `container` (a container's name, never its id), `project` (a project's name) and `hostname` (a DNS name), with the forms in §6 |
 | `embed.hostGate` (since 1.2) | `refused` (the default) and `allowed` (§13.7) |
 | Result `kind` | `page`, `person`, `user`, `group`, `device`, `document`, `media`, `item`. Unknown kinds are grouped under the token itself. **`action` is reserved and MUST NOT be used in 1.x** |
 | Badge `reason` | `password-expiry` (`warning` while inside the app's notice window, `danger` once expired); `recovery-missing` (`info`); `mfa-setup`; `approvals`; `updates`; `other` |
@@ -1557,11 +1576,14 @@ These are open sets. New values arrive with a document revision.
 
 ## Changes
 
-- **1.4.0** (draft, awaiting Suite sign-off). Additive, wire version 1 and manifest format 1 unchanged.
-  - §8.3 and §17: a standard surface `admin.group` (one group's actions, for a host's group editor), taking a `group`
-    subject, an `objectGUID` like `user`'s.
+- **1.4.0** (draft). Additive, wire version 1 and manifest format 1 unchanged.
+  - §6, §8.1, §8.3, §12.1 and §17: a standard surface `admin.group` (one group's actions, for a host's group editor),
+    taking a `group` subject, an `objectGUID` like `user`'s.
   - §11.2 and §11.5: an optional manifest `manage` object with link templates: `user` and `group` (with `{id}` = the
     object's `objectGUID`), `users/new`, `groups/new` and `apps/connect`. Links only; the app authorizes.
+  - §11.4: a bad `manage` entry is dropped, not a reason to refuse the manifest, and a changed `manage` needs no new
+    approval. §12.1 and H8 allow the `objectGUID` in a manage link. §16 adds A24 and H20.
+  - §12.2: the gated bullet now points to §13.7's approve-and-apply rules.
 
 - **1.3.0** (2026-12-23). Additive, wire version 1 and manifest format 1 unchanged.
   - §12.2: optional full-app framing per exact paired host, decided by the app's admin. It exposes all ordinary and

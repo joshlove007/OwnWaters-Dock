@@ -121,7 +121,7 @@
     },
     "manage": {
       "type": "object",
-      "description": "Since 1.4: where a host's admin pages send an admin to manage an object or start a task in the app, as links only (protocol.md section 11.5). 'user' and 'group' are templates with the literal {id} exactly once (the object's objectGUID); the others are plain paths. Unknown names are ignored. It grants nothing.",
+      "description": "Since 1.4: where a host's admin pages send an admin to manage an object or start a task in the app, as links only (protocol.md section 11.5). 'user' and 'group' are templates with the literal {id} exactly once (the object's objectGUID); the others are plain paths. Unknown names are ignored. It grants nothing. This is the publisher's check: a host drops a failing entry and keeps the rest of the manifest (section 11.4).",
       "maxProperties": 8,
       "properties": {
         "user": { "$ref": "#/$defs/idTemplate" },

@@ -42,7 +42,7 @@
     "group": "/admin/objects/{id}",
     "users/new": "/admin/new/user",
     "groups/new": "/admin/new/group",
-    "apps/connect": "/settings/apps"
+    "apps/connect": "/admin/apps/connect"
   },
   "status": { "path": "/api/dock/v1/status" },
   "badges": { "path": "/api/dock/v1/badges" },
