@@ -597,13 +597,13 @@ tells its admin which tab already docks that origin.
    - **`host_tab`, the tab's path.** Where the docked tab will be on the host, for example `/tab/SHIP`, so nobody has to
      type it in the app. It follows exactly the rule for a tab reference in §9.1 (`host.tab`): at most 256 characters, one
      leading `/`, no `//`, no backslash, no scheme, user info or host, no control characters, and no encoded slash right
-     after the leading one.
-     - It's a **hint only**. An invalid value, or one sent twice, is ignored, and the pairing goes on. A host whose tab
-       reference doesn't fit leaves it out, and never cuts it.
+     after the leading one. As there, a query or fragment is allowed (for example `/#SHIP`).
+     - It's a **hint only**. A host that can't fill it within the rule leaves it out, and never cuts it. With no value, an
+       invalid one or one sent twice, the app asks its admin as it would without this parameter, and the pairing goes on.
      - The app MUST show it only as escaped text next to `host_origin`, and MUST only ever join it onto the paired
        `host_origin`.
-     - It MUST NOT be a security input: it decides no grant, default, check or warning, and never turns on a redirect of
-       top-level visits, which stays the app admin's own choice (§9.1). An app MAY accept less than this rule allows.
+     - It MUST NOT be a security input: it decides no grant, default, check or warning. By itself it's never a redirect or
+       a link target: opening top-level visits inside the host stays the app admin's own choice (§9.1). An app MAY accept less than this rule allows.
      - If the app keeps it, it keeps it with the approval for that exact `host_origin`, and clears it on unpair.
 
    **Parameters of another contract** (since 1.7). A host and an app that both implement another published contract MAY
@@ -1567,9 +1567,9 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   of: no wish, `fullApp` with another value or sent twice, http on either side, another site, a shared suffix from the
   list's private section, an IP address, a missing, an unreadable and an outdated list, a gated request, and a
   re-approval where it was off. An answer without the option stores it off, whatever the wish said.
-- A28. Since 1.7, with `host_tab`: ignores a value that fails §9.1's rule, or that was sent twice, without refusing the
-  pairing. Shows it only as escaped text next to `host_origin`, joins it only onto that origin, and decides nothing
-  about access with it. Tests cover `//other.example`, `https://other.example/`, `/\other.example`, `/%2fother.example`,
+- A28. Since 1.7, with `host_tab`: ignores a value that fails §9.1's rule, or that was sent twice, asks its admin
+  instead, and still pairs. Accepts a query or fragment, such as `/#SHIP`. Shows it only as escaped text next to `host_origin`, joins it only onto that origin, decides nothing
+  about access with it, and never redirects or links to it because it was sent. Tests cover `//other.example`, `https://other.example/`, `/\other.example`, `/%2fother.example`,
   a control character, 257 characters, and markup in the value (§10.2).
 - A29. Since 1.7: returns another contract's parameters only when the start carried that contract's own, and grants the
   same docking with and without them (§10.2).
