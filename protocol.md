@@ -896,15 +896,16 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
       frame follows that setting). Being framed MUST NOT remove a step-up the app would ask for at the top level, and
       need not add one beyond the visibility fallback above; an app MAY still ask more in a frame. The app decides on its server whether a step-up is needed, from its own setting and record of confirms, never from
       what the page or host holds. The guard can only be observed in the page: the server acts on a framed sensitive
-      submit only with the app's own page script reporting that the guard passed for that submit, treats a missing report
-      as a failed one, and takes nothing about the guard from the host. A per-action step-up the app chooses under §12.3,
+      submit only with the app's own page script reporting that the guard passed, bound to that one submit (for example a
+      single-use token), treats a missing report as a failed one, and never takes the result from the host, the URL or a
+      stored client value. A per-action step-up the app chooses under §12.3,
       and the independent proof §13.7 requires, are unaffected. Changing the step-up setting to a weaker choice, or
       turning it off, and changing which hosts may frame the app or what they may do there, are themselves sensitive
       submits that always ask for a new step-up for that change, in a frame and at the top level. A step-up uses a second factor where the person has one. With only
       this 1.1 option, when that factor can't run in the frame (a passkey or security key, §17), the action falls
       back to the top-level flow; full-app framing instead follows the 1.3 factor rule below;
     - keep its pairing approval page never framed; without full-app framing, also keep the settings that change
-      framing or admin trust, first-run setup and session-revocation links never framed;
+      framing, admin trust or step-up (since 1.6), first-run setup and session-revocation links never framed;
     - still ignore host `dock:navigate` to sign-in, links that set a password, registration, pairing, the other
       never-framed pages above, and sign-out (§8.1);
     - inside a frame, replace each never-framed page with a button that opens it at the top level, also when the app
@@ -1464,7 +1465,7 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   step-up off; an earlier confirm, however recent, doesn't count. Weakening or turning off the step-up setting always
   asks for a new step-up for that change, and so does changing which hosts may frame the app. The observed element holds the control
   and its explanation, a pointer submit needs 500 ms over the control, and a keyboard submit needs 500 ms of focus with
-  no autofocused or default sensitive control. Every framed sensitive submit goes through the guard, a group the app
+  no autofocused or default sensitive control. Every framed sensitive submit goes through the guard (a test checks every control that can make one, not only samples), a group the app
   sets to always ask still asks in the frame, and the app decides on its server. Tests show each case: a covered frame, a clipped explanation, a frame
   visible for less than 500 ms, a pointer over the control or keyboard focus for less than 500 ms, an unfocused document, an untrusted event, and a browser without `isVisible` both
   with step-up off and with a recent confirm that doesn't count. With step-up off,
