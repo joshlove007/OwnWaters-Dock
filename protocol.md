@@ -882,10 +882,12 @@ tells its admin which tab already docks that origin.
     be hidden for the host by the app's admin. The click guard, step-up and a second factor (when enrolled) still
     protect these actions and MUST NOT be weakened when the cue is hidden.
   - For a gated app (§13.7), the proxy can see and change anything it serves; an in-frame UI or click guard cannot
-    prove an approval against it. A gated app MAY frame an approval UI with full-app framing, but MUST NOT accept a
-    click in that frame as proof of approval or execution: require an independent executor or out-of-band proof
-    (for example a host CLI or a separately delivered, plan-bound check code) as it would without a frame. The
-    frame may show the decision and status, but MUST NOT be the only authority. For other apps, existing
+    prove an approval against it. Without full-app framing for that host, the 1.2 rule is unchanged: approve-and-apply
+    actions stay at the top level, and independent proof is a SHOULD. A gated app that enables full-app framing for
+    that host MAY frame an approval UI, but then MUST NOT accept a click in that frame as proof of approval or
+    execution: it requires an independent executor or out-of-band proof (for example a host CLI or a separately
+    delivered, plan-bound check code). The frame may show the decision and status, but MUST NOT be the only
+    authority. For other apps, existing
     out-of-band approval rules still apply; full-app framing is not approval authority.
   - An app that also offers a top-level "open inside this host" preference (§9.1) MAY use a remembered tab link for
     a host the app's admin explicitly picked. It MUST NOT redirect a visit just because it saw a host hint or an
@@ -1072,7 +1074,7 @@ Surface frames (§8.3) use the same attributes as the docked tab of their app.
 | **The app, in a gated docking** | Everything in the app row above. | <ul><li>Receive the host's session or gate cookies, or plant them from its server: the gate strips them both ways (§13.5). That holds while the gate is really in its path; an app the outside proxy reaches directly gets the browser's cookies anyway, and could relay the gate proof (§13.7) to hide it. Its scripts can still toss a cookie under the name of a host sign-in cookie that has no `__Host-` prefix, as any sibling host can; that's harmless only where nothing of the host accepts such a cookie as a sign-in (§13.5).</li><li>Learn who's signed in from the gate, unless that gate app's identity headers are on, as before docking.</li><li>Get past the gate's access rule, which still applies to every request, or get anonymous requests through it.</li></ul> |
 | **The gate's pages inside a gated frame** | Show the host's handshake, refusal, maintenance and error pages inside the host's own pages | <ul><li>Be framed by any other origin, so another site can't steer clicks on the handshake.</li><li>Ask for a credential inside the frame: without a host session they show "Sign in to <host>", which signs in at the top level.</li></ul> |
 | **An admin's reading of a gated pairing** | The new risk gated docking brings: an admin may read "docked" as "kept apart from the host", and trust the app's pages as if the host couldn't see them | Go unnoticed: the host admin acknowledges the plain words at pairing (§13.7), the app's admin sees the same fact on its approval page, and the app may show "Docked in <host> (proxied)" |
-| **A look-alike approval page in the pane** (since 1.2) | A compromised host, or just a script on its pages, can show a look-alike of the app's approval page inside the pane and collect clicks or typed codes there. With full-app framing (§12.2), a look-alike is believable, as for passwords | <ul><li>Get a real approval from an app whose independent proof is bound to the operation and cannot be supplied by the host. For gated apps, that proof MUST be outside the host's proxy path: another device/channel or a host-local executor such as Rigging's CLI. Top level alone is not enough for a host that proxies the app; a gated app may frame its approval UI, but never accepts a frame click or a proxy-controlled response as proof (§13.7).</li><li>From a script on an ungated host's pages: alter a genuine approval protected by an independently verified factor; for apps that keep approvals top-level, an approval inside the pane is still a tell.</li></ul> Rigging v1 approves agent plans only on its host's command line, from the agent's own copy; HomePort's steps are approved in HomePort. A later web approval still needs independent proof |
+| **A look-alike approval page in the pane** (since 1.2) | A compromised host, or just a script on its pages, can show a look-alike of the app's approval page inside the pane and collect clicks or typed codes there. With full-app framing (§12.2), a look-alike is believable, as for passwords | <ul><li>Get a real approval from an app whose independent proof is bound to the operation and cannot be supplied by the host. For a gated app with full-app framing for that host, that proof MUST be outside the host's proxy path: another device/channel or a host-local executor such as Rigging's CLI, and it never accepts a frame click or a proxy-controlled response as proof (§13.7). Without full-app framing, a gated app keeps approvals at the top level as in 1.2; top level alone does not stop a host that proxies the app, so such apps SHOULD use the same independent proof.</li><li>From a script on an ungated host's pages: alter a genuine approval protected by an independently verified factor; for apps that keep approvals top-level, an approval inside the pane is still a tell.</li></ul> Rigging v1 approves agent plans only on its host's command line, from the agent's own copy; HomePort's steps are approved in HomePort. A later web approval still needs independent proof |
 
 ### 13.7 Gated docking (since 1.2)
 
@@ -1217,8 +1219,10 @@ a gated docked app:
   frame, the app shows it and comes back to the docked tab after sign-in;
 - with full-app framing, the UI for all these pages MAY be framed when the app opts in for that host. Pairing
   approval always stays top-level, and a third-party sign-in provider that refuses framing still does too;
-- for approve-and-apply operations such as Rigging's plans, a frame is not proof: the gated host can see and change
-  top-level traffic as well. The app MUST get independent approval from a different device/channel or executor
+- without full-app framing for that host, actions that approve or apply changes, such as Rigging's plans, stay at the
+  top level only, as in 1.2, and apps SHOULD make them unforgeable by the host with independent proof;
+- with full-app framing for that host, a frame is not proof for approve-and-apply operations: the gated host can see
+  and change top-level traffic as well. The app MUST get independent approval from a different device/channel or executor
   (for example Rigging's host CLI), bound to the exact plan; a click in the frame, or a response generated through
   the proxy, is never sufficient. The frame may show the operation and its status;
 - a gated host sees top-level and framed traffic anyway. Full-app framing therefore hides nothing from its proxy;
@@ -1321,7 +1325,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
 - A1. Sends `dock:hello` only when framed, only to paired host origins, at 0, 500 and 1,000 ms (§7).
 - A2. Accepts only `window.parent` with a paired origin, after `welcome`. Never `null`, never `*` (§6).
 - A3. Sends only granted types, within the size, text and rate limits (§6).
-- A4. Every path passes §9. Ignores navigation to the targets listed in §8.1.
+- A4. Every path passes §9. Ignores navigation to the targets listed in §8.1. Since 1.3 no reported path (`dock:location`,
+  the history hook, `dock:sections`, `dock:results`) carries a secret; the app reports a safe path instead (§9).
 - A5. Sends `dock:location` on every navigation. Sends the live, rights-filtered `dock:sections` right after `welcome`,
   and an empty list when signed out. Since 1.3 an optional section icon is a same-origin path declared for that
   section in the manifest; a runtime icon MUST NOT be used to grant access or to load an undeclared asset.
@@ -1339,7 +1344,7 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
 - A12. Sensitive actions run only at the top level, unless a §12.2 option is enabled for that host, with its
   click guard, step-up and second factor. With full-app framing (since 1.3), trust settings, setup, revocation,
   delegation, imports and secret actions are available in the frame with those guards. Pairing approval stays
-  top-level; gated approvals must still have independent proof (§13.7).
+  top-level; a gated app with full-app framing for that host still needs independent proof for approvals (§13.7).
 - A13. Never loads host code. `dock.js` is vendored and pinned.
 - A14. Sends the §13.3 headers. Its session cookie is `HttpOnly`, `Secure` and `SameSite=Lax` or `Strict`, and never reaches the host's host (§13.5); host-only `__Host-` is recommended.
 - A15. Standalone, and when framed without a Dock host, works as before.
@@ -1357,19 +1362,22 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   person's own rights, and shows the same "Not available here" for missing and forbidden subjects (§8.3).
 - A21. With `embed.hostGate: "allowed"`: refuses a gated pairing for an http or cross-site host, treats a pairing from
   a host whose gate it knows serves it as gated even without `gated=1`, answers `gated=1`,
-  records the pairing as gated, enforces independent proof for approve-and-apply, and inside the frame shows the
-  open-at-top-level button for every page it keeps unframed (§10.3, §13.7). The proof must not be a frame click or
-  a proxy-controlled response even when full-app framing is enabled. Apps that must never be proxied leave it out.
+  records the pairing as gated, keeps its approve-and-apply actions at the top level (SHOULD add independent proof)
+  unless full-app framing is on for that host, in which case it MUST require independent proof that is never a frame
+  click or a proxy-controlled response, and inside the frame shows the open-at-top-level button for every page it
+  keeps unframed (§10.3, §13.7). Apps that must never be proxied leave it out.
 - A22. Since 1.3: `host.tab` and `host.tabPath` are validated against the paired welcome origin (§9.1), never
   trusted as a redirect target without the app's own preference, and never contain app secrets. Full-app framing
   is stored per host by the app's admin; it doesn't weaken the pairing approval exception or MFA. The app MAY
   report `fullApp` in a docked-tab hello; an app implementing full-app framing MUST send `fullApp=1` or
   `fullApp=0` in every allowed pairing return, only for that exact host; older hosts ignore the extra field.
-  Legacy apps may omit it.
+  Legacy apps may omit it. An app that redirects top-level visits into the host never redirects one carrying
+  `dock_standalone=1`, remembers that choice for the browser session, and shows a visible "Stay here" option (§9.1).
 - A23. Since 1.3: an opted-in host can reach every app-owned feature from the frame, including setup, revocation,
   trust changes, delegation, imports and secret actions, with the §12.2 guards. Pairing approval stays unframeable;
-  only a third-party sign-in flow that actually refuses framing stays top-level. An older host, a missing welcome
-  or a host without the option still gets the legacy rules; a gated approval never trusts a frame click as proof.
+  only a third-party sign-in flow that actually refuses framing stays top-level. The app decides this from what it
+  can check: its own admin's per-origin full-app setting and a valid `dock:welcome` from that origin. Without both,
+  it applies the legacy rules; a gated approval never trusts a frame click as proof.
   The app's admin may hide the in-frame identity cue per host; that does not relax click guard, step-up or MFA.
 
 **Host**
@@ -1415,7 +1423,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   gated status changes until it has paired again.
 - H18. Since 1.3: for a docked tab it MAY send `host.tab` and `host.tabPath` in `dock:welcome`. It omits them for
   surfaces and ordinary tabs. It sends only a same-origin reference to that tab, validates the template, and never
-  sends an arbitrary URL, an origin, another tab or a secret (§9.1). A host opening status sign-in in the docked tab
+  sends an arbitrary URL, an origin, another tab or a secret (§9.1). When it opens a docked app outside the frame it
+  MUST add `dock_standalone=1` to the app path (§9.1). A host opening status sign-in in the docked tab
   MUST remember an app's valid `fullApp` report per exact paired origin and open the frame only for true; false
   and unknown stay top-level. It never sets the option itself.
 - H19. Since 1.3: when a host displays section icons, it uses only public assets declared for that section in the
@@ -1537,10 +1546,16 @@ These are open sets. New values arrive with a document revision.
     that host tab. They are host-relative hints; the host never supplies an absolute URL, and the app never sends
     a secret in a host deep link. The app's own preference is required to redirect top-level visits. §7, §8.2 and
     §10 let it report `fullApp` as a hint so a host can choose in-frame sign-in from a status read without guessing.
-  - §13.6, §13.7 and §14: a gated app may frame approval UI with full-app framing but still must have independent
-    proof (for example a host CLI or a separate channel) for approve-and-apply. §17 optionally enables passkey
-    permissions for supported same-site https frames; older hosts still ignore them. §16 adds A22, A23 and H18.
-    The host avoids overlays after welcome, and an app never loops a visit back from the same host's `Referer`.
+  - §13.6, §13.7 and §14: a gated app that enables full-app framing for a host may frame approval UI there, but then
+    must have independent proof (for example a host CLI or a separate channel) for approve-and-apply. Without the
+    opt-in, the 1.2 rule is unchanged: approvals stay at the top level and independent proof is a SHOULD.
+  - §9 and §9.1: no secrets in any path the app reports to a host, including the history hook; a host opening a
+    docked app outside the frame adds `dock_standalone=1`, which an app never redirects back, with a "Stay here"
+    option on any redirecting page, so the loop guard no longer depends on `Referer`. §12 lets the host's own
+    loading cover stay over the frame until the first `dock:location` or 1.5 s. The host avoids other overlays
+    after welcome, and an app never loops a visit back from the same host's `Referer`.
+  - §17 optionally enables passkey permissions for supported same-site https frames; older hosts still ignore them.
+    §16 adds A22, A23 and H18, and A4, A22 and H18 carry the reported-path and standalone-escape rules.
   - §8.2 and §11.2: optional, same-origin section icons, declared per section in the manifest and echoed in live
     `dock:sections`. Hosts can hide them without hiding labels or affecting access; §16 adds H19.
 - **1.2.2** (2026-12-22). Clarification: §10.3 and §13.3 reconcile the approval page's CSP with its server-side
