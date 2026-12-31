@@ -114,7 +114,7 @@ All of these MUST hold:
   - One relaxation is allowed without a new wire version (since 1.6): §12.2 lets an app's framed step-up follow the
     app's own step-up setting, as at the top level. Hosts need no change for it. It never weakens the click guard, the
     visibility fallback, the second factor a step-up uses, or the rule that weakening the setting itself asks for a
-    fresh step-up. Any other weakening of §12 needs its own revision with the same scrutiny.
+    new step-up for that change. Any other weakening of §12 needs its own revision with the same scrutiny.
   - One narrowing is allowed without a new wire version: a revision MAY withdraw a grantable browser permission
     (§17). Hosts then stop granting it and drop it from stored pairings, which only takes a feature away from the
     frame's `allow`.
@@ -883,21 +883,22 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
       frame visible for at least 500 ms; otherwise the submit doesn't go through. "Visible" means IntersectionObserver
       v2 reporting `isVisible` throughout. Where the browser can't report that (it can't see what covers the frame),
       the app MAY use intersection and page visibility instead, and then MUST ask for step-up on that submit even
-      where it otherwise wouldn't, whatever its own step-up setting says. Since 1.6 the element the app observes MUST
+      where it otherwise wouldn't, whatever its own step-up setting says. That step-up is a new one for that submit: an earlier confirm, however recent, doesn't count. Since 1.6 the element the app observes MUST
       contain both the control and the words that say what it does and to whom, fully in view; observing the button
       alone isn't enough. For a pointer submit, the pointer MUST also have been over the control for 500 ms; a touch
       tap can't show that, which stays a residual risk. For a keyboard submit, the control MUST have had focus for
-      500 ms, and a sensitive control MUST NOT be autofocused or be the form's default button. That step-up is a new one for that submit: an
-      earlier confirm, however recent, doesn't count. In a browser that never reports `isVisible`, every framed
+      500 ms, and a sensitive control MUST NOT be autofocused or be the form's default button. In a browser that never reports `isVisible`, every framed
       sensitive submit therefore asks; an app SHOULD say so once, so people know why;
     - require step-up exactly when it would at the top level for the same person and action, under the app's own
       step-up setting (since 1.6: an app MAY let its admin turn step-up off, or set it per group of actions, and the
       frame follows that setting). Being framed MUST NOT remove a step-up the app would ask for at the top level, and
-      need not add one beyond the visibility fallback above; an app MAY still ask more in a frame. The app decides on
-      its server whether a step-up is needed and whether the guard passed, never from a value the page or host sends. A per-action step-up the app chooses under §12.3,
+      need not add one beyond the visibility fallback above; an app MAY still ask more in a frame. The app decides on its server whether a step-up is needed, from its own setting and record of confirms, never from
+      what the page or host holds. The guard can only be observed in the page: the server acts on a framed sensitive
+      submit only with the app's own page script reporting that the guard passed for that submit, treats a missing report
+      as a failed one, and takes nothing about the guard from the host. A per-action step-up the app chooses under §12.3,
       and the independent proof §13.7 requires, are unaffected. Changing the step-up setting to a weaker choice, or
       turning it off, and changing which hosts may frame the app or what they may do there, are themselves sensitive
-      submits that always ask for a fresh step-up, in a frame and at the top level. A step-up uses a second factor where the person has one. With only
+      submits that always ask for a new step-up for that change, in a frame and at the top level. A step-up uses a second factor where the person has one. With only
       this 1.1 option, when that factor can't run in the frame (a passkey or security key, §17), the action falls
       back to the top-level flow; full-app framing instead follows the 1.3 factor rule below;
     - keep its pairing approval page never framed; without full-app framing, also keep the settings that change
@@ -1459,11 +1460,11 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   event, a focused document and 500 ms of visibility) and refuses the submit without it, whatever the step-up setting.
   Where the browser can't report IntersectionObserver v2 `isVisible`, that submit asks for a new step-up even with
   step-up off; an earlier confirm, however recent, doesn't count. Weakening or turning off the step-up setting always
-  asks for a fresh step-up, and so does changing which hosts may frame the app. The observed element holds the control
+  asks for a new step-up for that change, and so does changing which hosts may frame the app. The observed element holds the control
   and its explanation, a pointer submit needs 500 ms over the control, and a keyboard submit needs 500 ms of focus with
   no autofocused or default sensitive control. Every framed sensitive submit goes through the guard, a group the app
   sets to always ask still asks in the frame, and the app decides on its server. Tests show each case: a covered frame, a clipped explanation, a frame
-  visible for less than 500 ms, an unfocused document, an untrusted event, and a browser without `isVisible` both
+  visible for less than 500 ms, a pointer over the control or keyboard focus for less than 500 ms, an unfocused document, an untrusted event, and a browser without `isVisible` both
   with step-up off and with a recent confirm that doesn't count. With step-up off,
   a framed sensitive submit in a browser that reports `isVisible` asks for nothing more than the top-level page would.
 
