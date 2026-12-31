@@ -881,7 +881,9 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
       frame visible for at least 500 ms; otherwise the submit doesn't go through. "Visible" means IntersectionObserver
       v2 reporting `isVisible` throughout. Where the browser can't report that (it can't see what covers the frame),
       the app MAY use intersection and page visibility instead, and then MUST ask for step-up on that submit even
-      where it otherwise wouldn't, whatever its own step-up setting says;
+      where it otherwise wouldn't, whatever its own step-up setting says. That step-up is a new one for that submit: an
+      earlier confirm, however recent, doesn't count. In a browser that never reports `isVisible`, every framed
+      sensitive submit therefore asks; an app SHOULD say so once, so people know why;
     - require step-up exactly when it would at the top level for the same person and action, under the app's own
       step-up setting (since 1.6: an app MAY let its admin turn step-up off, or set it per group of actions, and the
       frame follows that setting). Being framed MUST NOT remove a step-up the app would ask for at the top level,
