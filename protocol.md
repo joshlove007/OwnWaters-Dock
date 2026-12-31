@@ -684,8 +684,11 @@ tells its admin which tab already docks that origin.
      return value is unknown, not opt-in. It MUST NOT treat it as a host grant or modify the app's choice.
 
    The return is a hint; the check is the proof. Since 1.7, "used once" means that one return is accepted: when the check
-   on that accepted return gets no usable answer (a timeout, a connection error, a 5xx), the host MAY run the same check again for the
-   same admin and session until the 10 minutes are over, without asking the app's admin again. It never accepts a second
+   on that accepted return gets no usable answer (a timeout, a connection error, a 5xx), the host MAY run the same check again until the
+   10 minutes are over, without asking the app's admin again. These repeated checks are **read-only**: the same
+   credential-free GETs as above, which change nothing in the app, and until one passes nothing in the host either. They're
+   **bound to the same browser session** and admin that started the pairing: the host MUST refuse one from any other
+   session, also of the same admin. What was approved stays as the accepted return said, and the host never accepts a second
    return for that `state`.
 5. **Both sides enforce grants at runtime.**
    - The app knows what it approved for that host.
@@ -1096,7 +1099,9 @@ compromised host has the app's traffic either way; a compromised app still doesn
     itself a public suffix has no site.
   - Two origins are on the same site when both have a site and the two are equal.
   - The list ships with the app or is refreshed by its server, never by a visitor's browser. It's **outdated** when the
-    date in its own `VERSION` line is more than 180 days ago, or can't be read. A missing, unreadable or outdated list
+    date in its own `VERSION` line is more than **365 days** ago, or can't be read. From 180 days on, the
+    app or host that uses it MUST show its own admin a warning that the list is getting old and an update brings a new
+    one; until 365 days it still counts. A missing, unreadable or outdated list
     answers "not known", which everywhere counts as **not** the same site. That can untick a box or leave out a wish, and
     never blocks a pairing.
 
@@ -1573,6 +1578,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   a control character, 257 characters, and markup in the value (§10.2).
 - A29. Since 1.7: returns another contract's parameters only when the start carried that contract's own, and grants the
   same docking with and without them (§10.2).
+- A30. Since 1.7, when it uses the list rule: at 179 days old the list counts without a warning, from 180 to 365 it
+  counts and the app's admin sees a warning, and from 366 it's outdated and counts as not known (§13.1).
 
 **Host**
 - H1. Checks both origin and source for each tab. Never `null`, never `*`. Keeps effects to that tab (§6).
@@ -1640,9 +1647,14 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   returned, never the wish, and docks normally when it wasn't granted (§10.2).
 - H23. Since 1.7, with `host_tab`: sends only the docked tab's own reference, within §9.1's rule, and leaves it out when
   it doesn't fit, never cut (§10.2).
-- H24. Since 1.7: accepts one return per `state`. After a check without a usable answer it repeats only the check, for the
-  same admin and session, within the 10 minutes. It ignores another contract's parameters unless it sent that contract's
+- H24. Since 1.7: accepts one return per `state`. It ignores another contract's parameters unless it sent that contract's
   own (§10.4).
+- H25. Since 1.7: after a check without a usable answer it repeats only that check, within the 10 minutes. The repeats are
+  read-only GETs without credentials, and only the browser session that started the pairing can ask for them. Tests show
+  that another session of the same admin, another admin, and a repeat after the 10 minutes are refused, that a failed
+  repeat leaves the tab and its grants as they were, and that a repeat can't widen what the return approved (§10.4).
+- H26. Since 1.7, when it uses the list rule: warns its admin once the list is 180 days old, and counts it as
+  outdated after 365 (§13.1).
 
 ## 17. Registered tokens
 
@@ -1759,11 +1771,13 @@ These are open sets. New values arrive with a document revision.
     ungated https host on the same site by the app's own full Public Suffix List, on its own line with the consequence,
     and it can be unticked. A re-approval still never turns it on. The click guard, step-up and the second factor are as in
     1.6.
-  - §13.1: what "same site" means where a default depends on it, with the full list, an age limit and examples.
+  - §13.1: what "same site" means where a default depends on it, with the full list, an age limit (a warning from
+    180 days on, outdated after 365) and examples.
   - §10.2 and §17: other published contracts may carry parameters in the same start and return, under a registered prefix.
     `connect_` is the first. They never change what a pairing grants, and never carry a secret.
-  - §10.4: "used once" is about the return. The host may repeat its own check on an accepted return within the 10 minutes.
-  - §16 adds A27 to A29 and H22 to H24.
+  - §10.4: "used once" is about the return. The host may repeat its own check on an accepted return within the 10 minutes,
+    read-only and only for the same browser session.
+  - §16 adds A27 to A30 and H22 to H26.
 
 - **1.6.0** (2026-12-31). One relaxation and a stricter click guard for apps. Wire version 1 and manifest format 1
   unchanged. No host change.
