@@ -592,8 +592,10 @@ tells its admin which tab already docks that origin.
      - The host sends it only when its admin chose it, both origins are https and on the same site (§13.1's list rule),
        and the pairing isn't gated. Only the exact value `1`, sent once, is a wish. Anything else is no wish and no error.
      - The app never relies on the host having checked any of this (§12.2).
-     - The host MUST store and show what came back in the return's `fullApp`, never what it wished for. A wish that
-       wasn't granted isn't an error, and the docking stands.
+     - The host MUST go by what the app reports, never by what it wished for. The return's `fullApp` comes through the
+       browser, so it stays a hint: the host shows the option as on only after its own check (step 4) passed and the
+       app itself reported it, for example in the docked tab's `dock:hello` (§8.2). A wish that wasn't granted isn't an
+       error, and the docking stands.
    - **`host_tab`, the tab's path.** Where the docked tab will be on the host, for example `/tab/SHIP`, so nobody has to
      type it in the app. It follows exactly the rule for a tab reference in §9.1 (`host.tab`): at most 256 characters, one
      leading `/`, no `//`, no backslash, no scheme, user info or host, no control characters, and no encoded slash right
@@ -685,10 +687,10 @@ tells its admin which tab already docks that origin.
 
    The return is a hint; the check is the proof. Since 1.7, "used once" means that one return is accepted: when the check
    on that accepted return gets no usable answer (a timeout, a connection error, a 5xx), the host MAY run the same check again until the
-   10 minutes are over, without asking the app's admin again. These repeated checks are **read-only**: the same
-   credential-free GETs as above, which change nothing in the app, and until one passes nothing in the host either. They're
-   **bound to the same browser session** and admin that started the pairing: the host MUST refuse one from any other
-   session, also of the same admin. What was approved stays as the accepted return said, and the host never accepts a second
+   10 minutes are over, without asking the app's admin again. These repeated checks MUST be **read-only**: the same
+   credential-free GETs as above, which only read how the app answers and change nothing in the app, and until one passes nothing in the host either. They're
+   **bound to the same browser session** and admin that started the pairing and got the accepted return: the host MUST
+   refuse one from any other session, also of the same admin. What was approved stays as the accepted return said, and the host never accepts a second
    return for that `state`.
 5. **Both sides enforce grants at runtime.**
    - The app knows what it approved for that host.
@@ -1573,7 +1575,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   `fullApp=1`, with both origins on https and on the same site by the app's own full list (§13.1), on its own line with
   the consequence, and it can be unticked with the rest still approved (§12.2). Tests show it starts **unticked** for each
   of: no wish, `fullApp` with another value or sent twice, http on either side, another site, a shared suffix from the
-  list's private section, an IP address, a missing, an unreadable and an outdated list, a gated request, and a
+  list's private section, an IP address, a missing or unreadable list, one without any date, one more
+  than 365 days old (one of 180 to 365 days still counts, with the warning in A30), a gated request, and a
   re-approval where it was off. An answer without the option stores it off, whatever the wish said.
 - A28. Since 1.7, with `host_tab`: ignores a value that fails §9.1's rule, or that was sent twice, asks its admin
   instead, and still pairs. Accepts a query or fragment, such as `/#SHIP`. Shows it only as escaped text next to `host_origin`, joins it only onto that origin, decides nothing
@@ -1647,11 +1650,12 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   its server into at most one read every 2 seconds that picks up every changed object, not only the hinted one, with a trailing read instead of a drop, within the app's read
   limits; and shows nothing that depends on whether the hint matched (§6, §8.2).
 - H22. Since 1.7, with the wish: sends `fullApp=1` only when its admin chose it, for an ungated pairing with both origins
-  on https and on the same site by the full list (§13.1), and preselects it only then. Shows and stores what the app
-  returned, never the wish, and docks normally when it wasn't granted (§10.2).
+  on https and on the same site by the full list (§13.1), and preselects it only then. Shows the option as on only after its
+  own check passed and the app itself reported it, never from the wish or the browser's return alone, and docks normally when it wasn't granted (§10.2).
 - H23. Since 1.7, with `host_tab`: sends only the docked tab's own reference, within §9.1's rule, and leaves it out when
   it doesn't fit, never cut (§10.2).
-- H24. Since 1.7: accepts one return per `state`. It ignores another contract's parameters unless it sent that contract's
+- H24. Since 1.7: accepts one return per `state`, and repeats only its own read-only check, in the same browser session
+  (H25). It ignores another contract's parameters unless it sent that contract's
   own (§10.4).
 - H25. Since 1.7: after a check without a usable answer it repeats only that check, within the 10 minutes. The repeats are
   read-only GETs without credentials, and only the browser session that started the pairing can ask for them. Tests show
