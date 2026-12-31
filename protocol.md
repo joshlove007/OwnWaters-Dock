@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Document revision | **1.4.0** (see [Changes](#changes)) |
+| Document revision | **1.5.0** (see [Changes](#changes)) |
 | Wire version | **1** |
-| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5) |
+| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5). Revision 1.5.0 adds the `changes` capability: an app's hint that it saved a user or group (§8.2) |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
 | Files | `protocol.md` (this document), `dock-app.schema.json` (manifest schema), `example-dock-app.json`, at the root of this repository; planned: `dock.js` (helper), `conformance.md` |
 | Where it lives | [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock), the Dock repository of OwnWaters. It moved here unchanged from HomePort's `docs/dock/` after revision 1.2.0 merged. Implementations link here rather than keep their own copy (a pinned copy may remain only as test data). Every link inside this repository is relative (§19) |
@@ -128,6 +128,7 @@ All of these MUST hold:
 | `search` | host → app `dock:search`; app → host `dock:results` | Sends what the user types in the host's search to the app (§12.4) |
 | `shortcuts` | app → host `dock:shortcut` | Ctrl+K inside the app opens the host's palette |
 | `surfaces` | surface frames (§8.3): app → host `dock:resize` and `dock:open`; host → app `dock:context` | Granted per surface at pairing (§10). Since 1.1 |
+| `changes` | app → host `dock:changed` | A hint that the app saved a user or group, so the host reads its own copy again (§8.2). Since 1.5 |
 | `status` | the host's browser reads account status from the app over HTTP (§8.4), not `postMessage` | Read-only: the signed-in person's own, and the accounts they may manage in the app where it allows its admin areas for that host. Since 1.1 |
 
 `dock:hello` and `dock:welcome` are always allowed. A host MAY implement fewer capabilities than an app offers, and the
@@ -215,6 +216,7 @@ Text MUST be rendered as text only, for example with `textContent`, never as HTM
 | `dock:navigate` | 4 a second |
 | `dock:resize` | 10 a second, per surface frame |
 | `dock:open` | 2 a second, per app origin |
+| `dock:changed` (since 1.5) | After merging repeats: at most one host read per object every 2 seconds, and 30 a minute per frame (§8.2) |
 
 ## 7. Handshake
 
@@ -276,6 +278,7 @@ Text MUST be rendered as text only, for example with `textContent`, never as HTM
 | `dock:shortcut` | `name`: `"search"` | `shortcuts` | <ul><li>The app sends it on Ctrl+K (Cmd+K on Apple systems) instead of opening its own palette. On Apple systems, plain Ctrl+K inside a text field is left alone.</li><li>The host opens its palette only while that frame has focus.</li></ul> |
 | `dock:resize` | `height` (integer, CSS pixels) | `surfaces` | <ul><li>Surface frames only. The content height the surface needs.</li><li>The host sets the frame's height, clamped to at least the surface's `minHeight` and at most a maximum of its own (4,000 px RECOMMENDED).</li><li>It never changes the frame's width or position, so a surface can't grow over the host's own UI.</li></ul> |
 | `dock:open` | `path` (§9) | `surfaces` | <ul><li>Surface frames only. "Show this page in the app's docked tab", for example from an "All security settings" link.</li><li>The host checks the path (§9) and opens the tab that docks this app origin at that path, the way it follows its own deep links: through `dock:navigate` when that tab is loaded and granted `navigate` (so the app's §8.1 denylist applies), otherwise by loading the tab's frame at that path.</li><li>The host ignores it when the person can't open such a tab. It never navigates the host's own window anywhere else.</li></ul> |
+| `dock:changed` | `kind`: `"user"` or `"group"`; `id`: that object's `objectGUID` (§6) | `changes` | <ul><li>Since 1.5. The app sends it from the docked tab or a surface frame **only after a save has committed** in its directory, for the object saved: created, changed, enabled, disabled, unlocked, its password reset or its membership changed. It never names who did it, what changed, or any value.</li><li>App to host only. The host accepts it only under §6's receiving rules: from that frame's `contentWindow`, from the paired origin, after the handshake, with `changes` granted, and only while that frame belongs to the host's current signed-in session.</li><li>Strict fields, unlike other messages: `kind` is exactly `user` or `group`, `id` matches §6's `objectGUID` form, and there are no other fields. Anything else, extra fields included, drops the message silently.</li><li>It's **a hint, never data or authorization**. The host never shows the message or trusts it. It reads that object again through its own directory read with its own credential, for example the directory feed (OwnWaters C24), and follows that read's rules for an object it doesn't find or isn't allowed to see.</li><li>The host merges repeats for the same object and caps its reads (§6 Rates), dropping the excess silently. A dropped hint costs nothing: the host's next ordinary read catches up.</li><li>An app that serves such a read with a cache MUST drop that object's cached entry, and any cached list that contains it, on the server when the save commits, before it sends the hint. It MUST NOT offer callers a header, parameter or flag that skips the cache.</li><li>Without `changes` on either side nothing is sent, and the host reads again on its own schedule, for example when the frame closes.</li></ul> |
 
 ### 8.3 Surfaces
 
@@ -1425,6 +1428,9 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   `{id}`, and no value has a fragment. Opening a `manage` page changes and submits nothing by itself; any change needs an
   explicit action on the page. The app authorizes every visit with the person's own rights, so a missing object and no
   rights look the same (§11.5).
+- A25. Since 1.5, with `changes`: sends `dock:changed` only after the save committed, only with `kind` `user` or `group`
+  and a lower-case `objectGUID`, with no other field; and, if it serves the host's directory read from a cache, drops
+  that object's entry and any list holding it on the server first, with no caller-controlled way to skip the cache (§8.2).
 
 **Host**
 - H1. Checks both origin and source for each tab. Never `null`, never `*`. Keeps effects to that tab (§6).
@@ -1482,6 +1488,10 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   fetches the link; adds `dock_standalone=1` when it opens one outside the docked tab; in the tab, sets the frame's
   `src` and offers a new window with a clear message when the page doesn't come up; drops a bad entry without
   refusing the manifest; and shows a changed `manage` in the update diff without asking for approval (§11.4, §11.5).
+- H21. Since 1.5, with `changes`: accepts `dock:changed` only from that frame's window and paired origin in the current
+  session; drops it silently for any other `kind`, a malformed `id` or an extra field; never shows or trusts it; reads
+  the object again through its own directory read with its own credential; merges repeats and keeps to one read per
+  object every 2 seconds and 30 a minute per frame (§6, §8.2).
 
 ## 17. Registered tokens
 
@@ -1489,7 +1499,7 @@ These are open sets. New values arrive with a document revision.
 
 | Set | Values in 1.2 |
 |---|---|
-| Capabilities | `theme`, `navigate`, `sections`, `badge`, `search`, `shortcuts`; since 1.1 `surfaces` and `status`. Since 1.2 `badge` also covers the badges read (§8.5) |
+| Capabilities | `theme`, `navigate`, `sections`, `badge`, `search`, `shortcuts`; since 1.1 `surfaces` and `status`. Since 1.2 `badge` also covers the badges read (§8.5). Since 1.5 `changes` |
 | Surface names (since 1.1) | `account.profile`, `account.security`, `admin.user`; since 1.4 `admin.group`. Hosts ignore names they don't know. Since 1.2, names outside this set are app-namespaced (§8.3), and `account.` and `admin.` stay reserved for standard names. Known so far: `rigging.wire` (Rigging: wire an app up; takes `container`, `project` and `hostname`) |
 | `subject.kind` (since 1.1) | `user` (`id`: the directory object's `objectGUID`, §6). Since 1.4, `group` (`id`: the group's `objectGUID`, for `admin.group`). A host whose directory has no `objectGUID` (OpenLDAP's `entryUUID`, say) doesn't send a `user` or `group` subject, and shows no `user` or `group` manage link (§11.5). Since 1.2, for surfaces that list them (§8.3): `container` (a container's name, never its id), `project` (a project's name) and `hostname` (a DNS name), with the forms in §6 |
 | `embed.hostGate` (since 1.2) | `refused` (the default) and `allowed` (§13.7) |
@@ -1586,6 +1596,14 @@ These are open sets. New values arrive with a document revision.
 - **Stable identifiers.** The schema's `$id` is a URN, so it doesn't change when the folder moves.
 
 ## Changes
+
+- **1.5.0** (2026-12-31). Additive, wire version 1 and manifest format 1 unchanged.
+  - §5, §8.2 and §17: a `changes` capability and an app → host `dock:changed { kind, id }`, a hint that the app saved
+    a user or group. The host reads the object again with its own credential and never trusts or shows the hint.
+  - §8.2: strict fields (an extra field drops the message), sent only after the save commits, and an app that caches
+    the host's directory read drops that object's entries on the server first, with no cache-skip option for callers.
+  - §6: the host merges repeats and caps reads at one per object every 2 seconds and 30 a minute per frame.
+  - §16 adds A25 and H21.
 
 - **1.4.0** (2026-12-30). Additive, wire version 1 and manifest format 1 unchanged.
   - §6, §8.1, §8.3, §12.1 and §17: a standard surface `admin.group` (one group's actions, for a host's group editor),
