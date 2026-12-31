@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Document revision | **1.5.0** (see [Changes](#changes)) |
+| Document revision | **1.6.0** (see [Changes](#changes)) |
 | Wire version | **1** |
-| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5). Revision 1.5.0 adds the `changes` capability: an app's hint that it saved a user or group (§8.2) |
+| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5). Revision 1.5.0 adds the `changes` capability: an app's hint that it saved a user or group (§8.2). Revision 1.6.0 lets framed step-up follow the app's own step-up setting, keeping the click guard (§12.2) |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
 | Files | `protocol.md` (this document), `dock-app.schema.json` (manifest schema), `example-dock-app.json`, at the root of this repository; planned: `dock.js` (helper), `conformance.md` |
 | Where it lives | [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock), the Dock repository of OwnWaters. It moved here unchanged from HomePort's `docs/dock/` after revision 1.2.0 merged. Implementations link here rather than keep their own copy (a pinned copy may remain only as test data). Every link inside this repository is relative (§19) |
@@ -111,6 +111,8 @@ All of these MUST hold:
   - Revisions are additive only: new optional messages, fields, capabilities or registered tokens.
   - They never change the wire version, because receivers ignore what they don't know.
   - A third number (`1.0.1`) marks clarifications of existing text, with no new message, field or token.
+  - Since 1.6, a revision MAY also change an app-side rule that the host can't observe and that only governs when the
+    app itself asks its user to confirm (§12.2). Hosts need no change for it.
   - One narrowing is allowed without a new wire version: a revision MAY withdraw a grantable browser permission
     (§17). Hosts then stop granting it and drop it from stored pairings, which only takes a feature away from the
     frame's `allow`.
@@ -879,8 +881,11 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
       frame visible for at least 500 ms; otherwise the submit doesn't go through. "Visible" means IntersectionObserver
       v2 reporting `isVisible` throughout. Where the browser can't report that (it can't see what covers the frame),
       the app MAY use intersection and page visibility instead, and then MUST ask for step-up on that submit even
-      where it otherwise wouldn't;
-    - require step-up as it would at the top level, plus a second factor where the person has one. With only
+      where it otherwise wouldn't, whatever its own step-up setting says;
+    - require step-up exactly when it would at the top level for the same person and action, under the app's own
+      step-up setting (since 1.6: an app MAY let its admin turn step-up off, or set it per group of actions, and the
+      frame follows that setting). Being framed MUST NOT remove a step-up the app would ask for at the top level,
+      and adds none beyond the visibility fallback above. A step-up uses a second factor where the person has one. With only
       this 1.1 option, when that factor can't run in the frame (a passkey or security key, §17), the action falls
       back to the top-level flow; full-app framing instead follows the 1.3 factor rule below;
     - keep its pairing approval page never framed; without full-app framing, also keep the settings that change
@@ -913,8 +918,10 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
     flow; it MUST NOT mislabel its own sign-in or an action it can frame as unframeable. For a framed third-party
     flow the provider must allow it and it must work; the app otherwise falls back to top-level and returns to the
     frame where possible.
-  - The same guards as the 1.1 exception apply to sensitive submits; a trusted click or keyboard event, a focused
-    document and 500 ms of visibility; step-up as at top level, plus a second factor where the person has one.
+  - The same guards as the 1.1 exception apply to sensitive submits: a trusted click or keyboard event, a focused
+    document and 500 ms of visibility, with the step-up fallback where visibility can't be proven; and step-up
+    exactly when the app would ask at the top level (since 1.6, under its own setting), with a second factor where the
+    person has one.
     An app MUST NOT bypass its own MFA requirement merely because a host is opted in. If the chosen factor can't
     run in that browser/frame, it MUST offer another enrolled factor when possible (passkeys can be granted as in
     §17), or clearly refuse that operation rather than lower security. It MUST enforce CSRF and its normal
@@ -1391,6 +1398,7 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   click guard, step-up and second factor. With full-app framing (since 1.3), trust settings, setup, revocation,
   delegation, imports and secret actions are available in the frame with those guards. Pairing approval stays
   top-level; a gated app with full-app framing for that host still needs independent proof for approvals (§13.7).
+  Since 1.6, step-up in the frame follows the app's own setting exactly as at the top level.
 - A13. Never loads host code. `dock.js` is vendored and pinned.
 - A14. Sends the §13.3 headers. Its session cookie is `HttpOnly`, `Secure` and `SameSite=Lax` or `Strict`, and never reaches the host's host (§13.5); host-only `__Host-` is recommended.
 - A15. Standalone, and when framed without a Dock host, works as before.
@@ -1433,6 +1441,11 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   (`user` or `group`) and a lower-case `objectGUID`, after every committed save, either on its own or folded into a later hint, at most
   2 a second per frame, keeping the latest unsent hint instead of dropping it, and not at all without `objectGUID`; and the first directory read that starts after the hint returns the committed
   state, by expiring any cache and never editing it, with no caller-controlled way to skip the cache (§8.2).
+- A26. Since 1.6, with a §12.2 option on for a host: every framed sensitive submit has the click guard (a trusted
+  event, a focused document and 500 ms of visibility) and refuses the submit without it, whatever the step-up setting.
+  Where the browser can't report IntersectionObserver v2 `isVisible`, that submit asks for step-up even with step-up
+  off. Tests show each case: a covered frame, an untrusted event and a browser without `isVisible`. With step-up off,
+  a framed sensitive submit in a browser that reports `isVisible` asks for nothing more than the top-level page would.
 
 **Host**
 - H1. Checks both origin and source for each tab. Never `null`, never `*`. Keeps effects to that tab (§6).
@@ -1599,6 +1612,15 @@ These are open sets. New values arrive with a document revision.
 - **Stable identifiers.** The schema's `$id` is a URN, so it doesn't change when the folder moves.
 
 ## Changes
+
+- **1.6.0** (2026-12-31). Wire version 1 and manifest format 1 unchanged. No host change.
+  - §12.2: in a frame, step-up follows the app's own step-up setting exactly as at the top level. An app may let its
+    admin turn step-up off or set it per group of actions. Being framed neither removes nor adds a step-up, except the
+    existing visibility fallback, which still asks whatever the setting says.
+  - §12.2: the click guard (trusted event, focused document, 500 ms of visibility) stays on every framed sensitive
+    submit in every setting.
+  - §4: a revision may change an app-side rule the host can't observe that only governs when the app asks its user to
+    confirm. §16 adds A26, and A12 follows.
 
 - **1.5.0** (2026-12-31). Additive, wire version 1 and manifest format 1 unchanged.
   - §5, §8.2, §8.3 and §17: a `changes` capability and an app → host `dock:changed { kind, id }` from the docked tab or
