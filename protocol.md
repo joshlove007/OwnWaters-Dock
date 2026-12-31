@@ -4,7 +4,7 @@
 |---|---|
 | Document revision | **1.4.0** (see [Changes](#changes)) |
 | Wire version | **1** |
-| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1) |
+| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5) |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
 | Files | `protocol.md` (this document), `dock-app.schema.json` (manifest schema), `example-dock-app.json`, at the root of this repository; planned: `dock.js` (helper), `conformance.md` |
 | Where it lives | [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock), the Dock repository of OwnWaters. It moved here unchanged from HomePort's `docs/dock/` after revision 1.2.0 merged. Implementations link here rather than keep their own copy (a pinned copy may remain only as test data). Every link inside this repository is relative (§19) |
@@ -719,26 +719,6 @@ tells its admin which tab already docks that origin.
   from that section's manifest snapshot. A host that doesn't implement section icons ignores the field.
 - The JSON Schema is `dock-app.schema.json`, and `example-dock-app.json` is an illustrative example, including fields that are planned for SHIP rather than live.
 
-### 11.5 Manage links (since 1.4)
-
-`manage` lets a host's admin pages link to the app's own pages for an object or a task, without knowing the app's URLs.
-It is the manifest's answer to "where do I manage this?", and a link is all it is.
-
-- **Templates.** Each value is an app path (§9) with no fragment. `user` and `group` MUST contain the literal `{id}`
-  exactly once, in the pathname or the query. The host substitutes the object's `objectGUID` (§6, lower case), through
-  `encodeURIComponent`, never anything else: no names, no other values. The other names take no placeholder: `users/new`
-  (create a person), `groups/new` (create a group) and `apps/connect` (connect another app, for example to sign in with
-  the app).
-- **A host shows a link only where it has a place for it**, for example "Manage in SHIP" on its own user and group pages, or
-  "New user" in its admin menu, and only to people who may use its admin pages. It opens the resolved path in the docked tab
-  (through §9.1's tab reference where it has one), or in a new tab. It never fetches the link, and never sends the app anything
-  but the visit itself.
-- **A hint, never authorization.** A visit is a normal visit: the app signs the person in and decides, with their own rights,
-  whether to show anything. An `{id}` the person can't read, or that doesn't exist, looks the same as no rights.
-- **Surfaces still do the in-place work.** A host that shows `admin.user` or `admin.group` (§8.3) for the object shows
-  the surface for quick actions and the `manage` link for "everything else".
-- A host ignores a template that fails these rules, and the rest of the manifest still counts.
-
 ### 11.3 Serving rules (app)
 - The manifest response SHOULD send:
   - `Content-Type: application/json`;
@@ -791,6 +771,26 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
   - Since 1.3: a changed section `icon` needs no approval; it is a public asset under the existing `sections`
     capability. The host MAY copy it at an admin-initiated check, using the same asset rules as above.
 - **Search timeout.** The host enforces `min(search.timeoutMs, 1500)` ms.
+
+### 11.5 Manage links (since 1.4)
+
+`manage` lets a host's admin pages link to the app's own pages for an object or a task, without knowing the app's URLs.
+It is the manifest's answer to "where do I manage this?", and a link is all it is.
+
+- **Templates.** Each value is an app path (§9) with no fragment. `user` and `group` MUST contain the literal `{id}`
+  exactly once, in the pathname or the query. The host substitutes the object's `objectGUID` (§6, lower case), through
+  `encodeURIComponent`, never anything else: no names, no other values. The other names take no placeholder: `users/new`
+  (create a person), `groups/new` (create a group) and `apps/connect` (connect another app, for example to sign in with
+  the app).
+- **A host shows a link only where it has a place for it**, for example "Manage in SHIP" on its own user and group pages, or
+  "New user" in its admin menu, and only to people who may use its admin pages. It opens the resolved path in the docked tab
+  (through §9.1's tab reference where it has one), or in a new tab. It never fetches the link, and never sends the app anything
+  but the visit itself.
+- **A hint, never authorization.** A visit is a normal visit: the app signs the person in and decides, with their own rights,
+  whether to show anything. An `{id}` the person can't read, or that doesn't exist, looks the same as no rights.
+- **Surfaces still do the in-place work.** A host that shows `admin.user` or `admin.group` (§8.3) for the object shows
+  the surface for quick actions and the `manage` link for "everything else".
+- A host ignores a template that fails these rules, and the rest of the manifest still counts.
 
 ## 12. Security requirements
 
@@ -1557,7 +1557,7 @@ These are open sets. New values arrive with a document revision.
 
 ## Changes
 
-- **1.4.0** (draft). Additive, wire version 1 and manifest format 1 unchanged.
+- **1.4.0** (draft, awaiting Suite sign-off). Additive, wire version 1 and manifest format 1 unchanged.
   - §8.3 and §17: a standard surface `admin.group` (one group's actions, for a host's group editor), taking a `group`
     subject, an `objectGUID` like `user`'s.
   - §11.2 and §11.5: an optional manifest `manage` object with link templates: `user` and `group` (with `{id}` = the
