@@ -1643,8 +1643,8 @@ These are open sets. New values arrive with a document revision.
     a pointer submit needs 500 ms over the control, a keyboard submit needs 500 ms of focus, and no sensitive control
     is autofocused or the default button.
   - §12.2: in a frame, step-up follows the app's own step-up setting exactly as at the top level. An app may let its
-    admin turn step-up off or set it per group of actions. Being framed neither removes nor adds a step-up, except the
-    existing visibility fallback, which still asks whatever the setting says.
+    admin turn step-up off or set it per group of actions. Being framed never removes a step-up, and need not add one beyond the
+    existing visibility fallback, which still asks whatever the setting says; an app MAY ask more in a frame.
   - §12.2: the click guard (trusted event, focused document, 500 ms of visibility) stays on every framed sensitive
     submit in every setting.
   - §4: a revision may change an app-side rule the host can't observe that only governs when the app asks its user to
