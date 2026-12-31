@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Document revision | **1.6.0** (see [Changes](#changes)) |
+| Document revision | **1.7.0** (see [Changes](#changes)) |
 | Wire version | **1** |
-| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5). Revision 1.5.0 adds the `changes` capability: an app's hint that it saved a user or group (§8.2). Revision 1.6.0 lets framed step-up follow the app's own step-up setting, keeping the click guard (§12.2) |
+| Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5). Revision 1.5.0 adds the `changes` capability: an app's hint that it saved a user or group (§8.2). Revision 1.6.0 lets framed step-up follow the app's own step-up setting, keeping the click guard (§12.2). Revision 1.7.0 lets the pairing start carry two optional things, a wish for full-app framing and the tab's path (§10.2), and says when that wish may start ticked (§12.2) and what "same site" then means (§13.1) |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
 | Files | `protocol.md` (this document), `dock-app.schema.json` (manifest schema), `example-dock-app.json`, at the root of this repository; planned: `dock.js` (helper), `conformance.md` |
 | Where it lives | [joshlove007/OwnWaters-Dock](https://github.com/joshlove007/OwnWaters-Dock), the Dock repository of OwnWaters. It moved here unchanged from HomePort's `docs/dock/` after revision 1.2.0 merged. Implementations link here rather than keep their own copy (a pinned copy may remain only as test data). Every link inside this repository is relative (§19) |
@@ -115,6 +115,9 @@ All of these MUST hold:
     app's own step-up setting, as at the top level. Hosts need no change for it. It never weakens the click guard, the
     visibility fallback, the second factor a step-up uses, or the rule that weakening the setting itself asks for a
     new step-up for that change. Any other weakening of §12 needs its own revision with the same scrutiny. The same revision makes the click guard stricter (§12.2), which apps adopt with it.
+  - A second relaxation is allowed without a new wire version (since 1.7): full-app framing MAY start ticked on the app's
+    approval page for a new pairing, only under every condition in §12.2. It's still the app's admin who decides, on
+    that page, and an app that keeps it unticked conforms.
   - One narrowing is allowed without a new wire version: a revision MAY withdraw a grantable browser permission
     (§17). Hosts then stop granting it and drop it from stored pairings, which only takes a feature away from the
     frame's `allow`.
@@ -552,6 +555,9 @@ tells its admin which tab already docks that origin.
    - the requested extra sandbox tokens (`embed.sandbox`, §13.4): a checkbox only for allow-listed tokens
      (`allow-downloads`, `allow-modals`); any other token is shown as "not grantable" and ignored;
    - a same-site warning where it applies (§13.1);
+   - since 1.7, for a host that offers it, the **wish for everything**: "Ask <app> to let everything work inside <host>".
+     It isn't a grant, and the host says that the app's admin decides. The host MAY preselect it only when both origins
+     are https and on the same site under §13.1's list rule;
    - any cookie-scope warning (§13.5);
    - for an app the host's own gate serves (since 1.2): the gated-docking notice with its acknowledgement checkbox
      (§13.7), or why the host can't dock it: the app's manifest doesn't allow it, the app isn't same-site on https at
@@ -569,6 +575,7 @@ tells its admin which tab already docks that origin.
    <pairing.url>?dock=1&host_origin=<origin>&host_name=<name>&return_uri=<origin>/<fixed path>
                 &state=<state>&capabilities=<space-separated tokens>
                 [&surfaces=<space-separated surface names>][&permissions=<space-separated tokens>][&gated=1]
+                [&fullApp=1][&host_tab=<path>]
    ```
 
    `surfaces` is sent when `surfaces` is among the capabilities. `permissions` lists the browser features the host
@@ -576,6 +583,41 @@ tells its admin which tab already docks that origin.
    its own `Permissions-Policy` decides what its pages may use. Both are new in 1.1, and a 1.0 app ignores them.
    `gated=1` (since 1.2) is sent exactly when the host's own gate serves the app's origin (§13.7). The host sends it
    only to an app whose manifest allows gated docking, which a 1.1 app's never does.
+
+   Since 1.7 there are two more optional parameters. An app that doesn't know them ignores them, and a host that leaves
+   them out pairs exactly as before.
+
+   - **`fullApp=1`, the wish for everything.** The host's admin would like full-app framing (§12.2).
+     - It's a **wish, never a grant or a setting**: only the app's admin turns the option on, on the app's page.
+     - The host sends it only when its admin chose it, both origins are https and on the same site (§13.1's list rule),
+       and the pairing isn't gated. Only the exact value `1`, sent once, is a wish. Anything else is no wish and no error.
+     - The app never relies on the host having checked any of this (§12.2).
+     - The host MUST store and show what came back in the return's `fullApp`, never what it wished for. A wish that
+       wasn't granted isn't an error, and the docking stands.
+   - **`host_tab`, the tab's path.** Where the docked tab will be on the host, for example `/tab/SHIP`, so nobody has to
+     type it in the app. It's the same hint as §9.1's `host.tab`, with a stricter form. All of these MUST hold:
+     - 1 to 200 characters, the first is `/`, and there's no `//` anywhere;
+     - a **path only**: no scheme, host, user info, query (`?`) or fragment (`#`);
+     - only `A-Z a-z 0-9 - . _ ~ ! $ & ' ( ) * + , ; = : @ /`, and `%` followed by two hex digits;
+     - no segment that is `.` or `..`, also when its dots are written `%2e`;
+     - no percent-encoded slash, backslash or control character (`%2f`, `%5c`, `%00` to `%1f`, `%7f`, in either case).
+
+     A host whose tab path can't meet them leaves the parameter out, and never cuts or rewrites it to fit. The app MUST
+     check them all itself, and also keeps **its own list of what it accepts**, which may be narrower. It treats a value
+     that fails, or that was sent twice, as not sent: the pairing goes on. The app joins it only to the exact
+     `host_origin` of the same request, and shows it on the approval page as text. It never turns on redirects of
+     top-level visits by itself (§9.1): that stays the app admin's own choice. The app stores it with the approval, per
+     exact `host_origin`, and clears it on unpair. On a re-approval, a valid value replaces the stored one when the
+     admin allows, and a missing one leaves the stored one alone.
+
+   **Parameters of another contract** (since 1.7). A host and an app that both implement another published contract MAY
+   carry its parameters in the same start and return, so an admin approves once. The prefix `connect_` is registered for
+   OwnWaters' Connect contract (C29, `docs/suite/connect-exchange.md` in the OwnWaters repository); a new prefix needs a
+   revision of this document.
+   - They never change what a Dock pairing grants, and a pairing MUST work the same without them.
+   - They MUST NOT carry a password, key, client secret or anything else that's enough by itself to get access.
+   - The app returns them only when the start carried that contract's parameters, and a host that didn't send any ignores
+     them.
 
 3. **The app's admin approves.** The app MUST:
    - serve its approval page with `frame-ancestors 'none'` and `X-Frame-Options: DENY`;
@@ -602,7 +644,8 @@ tells its admin which tab already docks that origin.
    The app MAY offer more per-host options that the host never sees, for example how much `search` covers, or which
    parts of the app may be framed. Since 1.3 it MAY offer **full-app framing** for that paired host (§12.2); it
    MUST be the app's admin's choice, not a host grant or a manifest permission. The host may offer its tab address
-   as a hint (§9.1), but that hint does not opt in to framing or a top-level redirect.
+   as a hint (§9.1), but that hint does not opt in to framing or a top-level redirect. Since 1.7 the host may also wish
+   for it (`fullApp=1` in step 2), and §12.2 says when the option may then start ticked.
 
    On approval, the app:
    - adds `host_origin` to its `frame-ancestors` and to its list of paired hosts, with the approved capabilities and
@@ -613,14 +656,17 @@ tells its admin which tab already docks that origin.
 
    On `result=allowed` the app always sends `capabilities`, empty if it approved none, `surfaces` likewise when it
    was requested, and `gated=1` when it treats the pairing as gated, whether or not the request carried it. Otherwise
-   it redirects with `result=denied` or `result=error` and none of them. It adds nothing else, and never approves
-   automatically. Since 1.3 an app that implements full-app framing MUST report its current value on every allowed
+   it redirects with `result=denied` or `result=error` and none of them. It adds nothing else, except since 1.7 another
+   contract's parameters as step 2 allows, and never approves automatically. Since 1.3 an app that implements full-app framing MUST report its current value on every allowed
    pairing return: `fullApp=1` when it is on, `fullApp=0` when it is off. The pairing request carries only wire
    version 1, so the app cannot detect host support for 1.3; older hosts ignore the extra parameter. Legacy apps
    may omit it; absent or unrecognized values are not opt-in. This lets a status read use it before the tab loads.
+   An app that carries the request through its own sign-in keeps every parameter it understands, `fullApp` and
+   `host_tab` included, and checks them again when the admin answers.
 4. **The host finishes.** The host MUST:
    - consume `state`: same session, still an admin, not expired, used once, compared in constant time;
-   - ignore every other parameter except `result`, `capabilities`, `surfaces`, `gated` and, since 1.3, `fullApp`;
+   - ignore every other parameter except `result`, `capabilities`, `surfaces`, `gated`, since 1.3 `fullApp` and, since
+     1.7, those of another contract it sent parameters for in step 2;
      only `fullApp=1` means true; `fullApp=0` means false, and missing or other values mean unknown;
    - treat as `result=error`, granting nothing, an allowed return for a gated pairing without `gated=1`, and one with
      `gated=1` for a pairing that isn't gated (since 1.2). The app then hasn't acknowledged the trust level the host
@@ -641,7 +687,10 @@ tells its admin which tab already docks that origin.
      `fullApp` value as an app-owned hint (§8.4): `1` is true, `0` is false, and a missing or invalid pairing
      return value is unknown, not opt-in. It MUST NOT treat it as a host grant or modify the app's choice.
 
-   The return is a hint; the check is the proof.
+   The return is a hint; the check is the proof. Since 1.7, "used once" means that one return is accepted: when the check
+   on that accepted return gets no usable answer (a timeout, a connection error, a 5xx), the host MAY run the same check again for the
+   same admin and session until the 10 minutes are over, without asking the app's admin again. It never accepts a second
+   return for that `state`.
 5. **Both sides enforce grants at runtime.**
    - The app knows what it approved for that host.
    - The host knows what it granted for that tab.
@@ -665,8 +714,8 @@ tells its admin which tab already docks that origin.
      now replaces that origin's capabilities, surfaces, options and gated flag, which can also be fewer than before.
    - The app's approval page starts from that host's current approval. In particular, the §12.2 exception starts
      ticked only if it's on for that host now; full-app framing (§12.2, since 1.3) also starts as currently stored
-     and is never turned on by a re-approval by default. An explicit migration from earlier app-admin grants is
-     the only exception, as §12.2 describes.
+     and is never turned on by a re-approval by default, also not when the host sends the 1.7 wish. An explicit migration
+     from earlier app-admin grants is the only exception, as §12.2 describes.
    - On `denied` or `error`, the app keeps the previous approval unchanged.
    - The host keeps the tab's previous grants and `subject` choice until step 4 succeeds, then replaces them with the
      new intersection and choice. Since 1.3 a host that opens status sign-in in the docked tab MUST refresh `fullApp`
@@ -919,13 +968,30 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
     enforce it on the app origin from the `dock:welcome` origin, not from `window.name`, a query parameter or a
     client-side hint. Until a welcome from a host opted in arrives, the app uses its 1.1/1.2 rules; missing or
     invalid state never widens access.
-  - An app implementing the option MUST default it off for a new pairing and keep it off when the existing host
-    hasn't opted in. An existing pairing that previously had both explicit, app-admin-approved account/password and
+  - An app implementing the option MUST default it off for a new pairing, except as the next bullet allows since 1.7,
+    and keep it off when the existing host hasn't opted in. An existing pairing that previously had both explicit, app-admin-approved account/password and
     console framing MAY migrate to full-app framing without another pairing, if the app records that migration and
     tells its admin how to turn it off. A stored app-admin approval that showed both grants qualifies even if the
     boxes were pre-ticked; a default alone, an implicit grant or a host-side tick doesn't qualify. A re-approval
     that leaves the option untouched keeps its existing value;
     turning it off is effective for that host and MUST NOT change another host.
+  - **Starting ticked** (since 1.7). On the approval page of a **new** pairing the option MAY start ticked, only when all
+    of these MUSTs hold. If any doesn't, or the app can't tell, it starts unticked:
+    - the request carried the wish, `fullApp=1` (§10.2), and isn't gated, by its parameter or by what the app knows
+      (§10.3);
+    - `host_origin` and the app's own public origin are both https;
+    - they're on the same site by the app's **own** check under §13.1's list rule. It never takes the host's word for it,
+      and a missing, unreadable or outdated list means unticked;
+    - the option has its own line on the page, next to the other choices and not behind a "details" control. The line
+      says in plain words what it means: everything in the app, passwords, admin pages and settings included, works
+      inside that host, so somebody who takes over the host gets further into the app;
+    - the admin can untick it there, and everything else they approve stands without it.
+
+    When the option needs other per-host options of the app (its password pages, its admin pages), they start ticked with
+    it under these same conditions, and the line names them. The app stores the option only when the admin's own answer
+    carried it, and audits whether it was on. Starting ticked changes nothing about what guards the framed app
+    afterwards: the click guard, the visibility fallback, step-up and the second factor below apply in full, and so does
+    1.6's rule that changing it later asks for a new step-up.
   - With the option on, the app's own sign-in, registration, password reset and change, recovery, setup, trust
     settings, admin console, delegation, imports, secret reveals, and session revocation MAY all be framed. The app
     MUST NOT impose a blanket top-level rule on them merely because they are sensitive. Only its pairing approval
@@ -1021,7 +1087,36 @@ compromised host has the app's traffic either way; a compromised app still doesn
   - Only then do the app's `SameSite=Lax` cookies reach the frame, and do the frame and its popup share a storage
     partition (§12.2).
   - Hosts SHOULD check this with a heuristic (the last two DNS labels, or three under well-known two-level suffixes)
-    and ask the admin to confirm.
+    and ask the admin to confirm. Since 1.7 a host that has the list below SHOULD use it instead, and then needs to ask
+    only when the answer is no.
+- **The list rule** (since 1.7). Where this document lets a default depend on the same site (the wish in §10.1 and §10.2,
+  and starting ticked in §12.2), the heuristic isn't enough. Each side decides for itself, with the full
+  [Public Suffix List](https://publicsuffix.org/), its ICANN **and** private sections:
+  - Both origins are https. The port doesn't matter.
+  - Host names are compared in lower case, as punycode. A name with a trailing dot, an empty label or a single label, and
+    any IP address, is never on the same site as anything, itself included.
+  - The public suffix of a name is found by the list's own algorithm, wildcard and exception rules included, with its
+    default rule `*` when nothing matches, as browsers do. The **site** is that suffix plus one label. A name that is
+    itself a public suffix has no site.
+  - Two origins are on the same site when both have a site and the two are equal.
+  - The list ships with the app or is refreshed by its server, never by a visitor's browser. It's **outdated** when the
+    date in its own `VERSION` line is more than 180 days ago, or can't be read. A missing, unreadable or outdated list
+    answers "not known", which everywhere counts as **not** the same site. That can untick a box or leave out a wish, and
+    never blocks a pairing.
+
+  | Host | App | Same site? |
+  |---|---|---|
+  | `https://home.example.com` | `https://ship.example.com` | Yes |
+  | `https://example.com` | `https://ship.example.com:8443` | Yes |
+  | `https://home.example.co.uk` | `https://ship.example.co.uk` | Yes |
+  | `https://one.co.uk` | `https://two.co.uk` | No: `co.uk` is a public suffix |
+  | `https://one.github.io` | `https://two.github.io` | No: `github.io` is in the private section |
+  | `https://home.one.github.io` | `https://ship.one.github.io` | Yes |
+  | `https://home.example.com` | `https://home.example.net` | No |
+  | `http://home.example.com` | `https://ship.example.com` | No: not both https |
+  | `https://home.example.com.` | `https://ship.example.com` | No: trailing dot |
+  | `https://192.0.2.10` | `https://192.0.2.10:8443` | No: an IP address |
+  | `https://home` | `https://home` | No: a single label |
 - **`Origin-Agent-Cluster: ?1`.** Host and app SHOULD send it on **every** response.
   - Browsers isolate by *site*, so same-site subdomains can share a renderer process and an agent cluster.
   - The header asks for origin-keyed agent clusters. That disables `document.domain`, so two same-site pages can never
@@ -1470,6 +1565,18 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   visible for less than 500 ms, a pointer over the control or keyboard focus for less than 500 ms, an unfocused document, an untrusted event, and a browser without `isVisible` both
   with step-up off and with a recent confirm that doesn't count. With step-up off,
   a framed sensitive submit in a browser that reports `isVisible` asks for nothing more than the top-level page would.
+- A27. Since 1.7, with full-app framing: the option starts ticked only for a new, ungated pairing whose request had
+  `fullApp=1`, with both origins on https and on the same site by the app's own full list (§13.1), on its own line with
+  the consequence, and it can be unticked with the rest still approved (§12.2). Tests show it starts **unticked** for each
+  of: no wish, `fullApp` with another value or sent twice, http on either side, another site, a shared suffix from the
+  list's private section, an IP address, a missing, an unreadable and an outdated list, a gated request, and a
+  re-approval where it was off. An answer without the option stores it off, whatever the wish said.
+- A28. Since 1.7, with `host_tab`: checks every rule in §10.2 and its own list, treats a failing or repeated value as not
+  sent without refusing the pairing, joins it only to that request's `host_origin`, and never turns on a redirect of
+  top-level visits because of it. Tests cover `//other.example`, `https://other.example/`, `/tab/../x`, `/tab/%2e%2E/x`,
+  `/tab%2fx`, `/tab%5cx`, `/tab/x?y`, `/tab/x#y`, a control character, and 201 characters.
+- A29. Since 1.7: returns another contract's parameters only when the start carried that contract's own, and grants the
+  same docking with and without them (§10.2).
 
 **Host**
 - H1. Checks both origin and source for each tab. Never `null`, never `*`. Keeps effects to that tab (§6).
@@ -1532,6 +1639,14 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   never shows or trusts it, and treats it on its server as untrusted input from that person; coalesces hints per app at
   its server into at most one read every 2 seconds that picks up every changed object, not only the hinted one, with a trailing read instead of a drop, within the app's read
   limits; and shows nothing that depends on whether the hint matched (§6, §8.2).
+- H22. Since 1.7, with the wish: sends `fullApp=1` only when its admin chose it, for an ungated pairing with both origins
+  on https and on the same site by the full list (§13.1), and preselects it only then. Shows and stores what the app
+  returned, never the wish, and docks normally when it wasn't granted (§10.2).
+- H23. Since 1.7, with `host_tab`: sends only the docked tab's own path, within every rule of §10.2, and leaves it out
+  when the path doesn't fit, never cut or rewritten.
+- H24. Since 1.7: accepts one return per `state`. After a check without a usable answer it repeats only the check, for the
+  same admin and session, within the 10 minutes. It ignores another contract's parameters unless it sent that contract's
+  own (§10.4).
 
 ## 17. Registered tokens
 
@@ -1548,6 +1663,8 @@ These are open sets. New values arrive with a document revision.
 | Section `requires` (a hint) | `signed-in`, `admin`. Apps MAY use others. Hosts treat unknown values as "don't show before the live list" |
 | Link `rel` | `account`, `password`, `help`, `status`; since 1.1 `signin` (the app's sign-in page; top-level for legacy or actually unframeable third-party sign-in, in the docked tab when full-app framing is known to be on and the app can frame it, since 1.3) |
 | Shortcut `name` | `search` |
+| Pairing parameters (§10) | The start: `dock`, `host_origin`, `host_name`, `return_uri`, `state`, `capabilities`; since 1.1 `surfaces` and `permissions`; since 1.2 `gated`; since 1.7 `fullApp` and `host_tab`. The return: `state`, `result`, `capabilities`; since 1.1 `surfaces`; since 1.2 `gated`; since 1.3 `fullApp` |
+| Prefixes for other contracts' pairing parameters (since 1.7, §10.2) | `connect_` (OwnWaters C29, Connect) |
 | Browser permissions a host MAY grant | `clipboard-write`, `fullscreen`; since 1.3 `publickey-credentials-get` and `publickey-credentials-create` are optional (see below). Granted per pairing and delegated in the frame's `allow` only (§13.4) |
 | Browser permissions for framed passkeys (since 1.3) | `publickey-credentials-get` and `publickey-credentials-create`. An app MUST declare them in `embed.permissions`; the host MUST explicitly grant them for that pairing and delegate them to the exact app frame origin (for example `allow="publickey-credentials-get 'src'"`). The app MUST honor the browser's same-site/https and relying-party constraints and its own MFA policy. A host does not automatically restore a grant stored under 1.0; an app cannot assume it is granted. An older host ignores these tokens as it did in 1.1; the app offers another enrolled factor or clearly refuses an operation if its policy requires a factor unavailable in that frame. These are browser permissions, not a grant to a third-party sign-in page that itself refuses framing |
 
@@ -1636,6 +1753,20 @@ These are open sets. New values arrive with a document revision.
 - **Stable identifiers.** The schema's `$id` is a URN, so it doesn't change when the folder moves.
 
 ## Changes
+
+- **1.7.0** (2026-12-31). Two optional pairing parameters and one relaxation for apps. Wire version 1 and manifest format 1
+  unchanged. Older hosts and apps pair exactly as before.
+  - §10: the pairing start may carry `fullApp=1`, a wish that everything works inside the host, and `host_tab`, the docked
+    tab's path. Both are hints: the app's admin decides, and the app checks both itself.
+  - §12.2 and §4: with that wish, full-app framing may start ticked on the approval page of a new pairing, only for an
+    ungated https host on the same site by the app's own full Public Suffix List, on its own line with the consequence,
+    and it can be unticked. A re-approval still never turns it on. The click guard, step-up and the second factor are as in
+    1.6.
+  - §13.1: what "same site" means where a default depends on it, with the full list, an age limit and examples.
+  - §10.2 and §17: other published contracts may carry parameters in the same start and return, under a registered prefix.
+    `connect_` is the first. They never change what a pairing grants, and never carry a secret.
+  - §10.4: "used once" is about the return. The host may repeat its own check on an accepted return within the 10 minutes.
+  - §16 adds A27 to A29 and H22 to H24.
 
 - **1.6.0** (2026-12-31). One relaxation and a stricter click guard for apps. Wire version 1 and manifest format 1
   unchanged. No host change.
