@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Document revision | **1.7.0** (see [Changes](#changes)) |
+| Document revision | **1.8.0** (see [Changes](#changes)) |
 | Wire version | **1** |
 | Status | Version 1 final since 2026-12-21. Revision 1.1.0, 2026-12-22, adds the docked layout principle, surfaces, status reads, re-approval in place, the `agent` field and a framed-password exception (§12.2), and withdraws one browser permission (§17). Revision 1.2.0, 2026-12-22, adds gated docking for apps the host's own gate serves (§13.7), badges without a loaded frame (§8.5) and typed surface subjects (§8.3). Revision 1.2.1 records the move to this repository. Revision 1.2.2 clarifies the approval page's CSP for the validated pairing return. Revision 1.3.0 adds per-host full-app framing (§12.2) and a host tab address in `dock:welcome` (§8.1). Revision 1.4.0 adds the `admin.group` surface and the manifest's manage links (§11.5). Revision 1.5.0 adds the `changes` capability: an app's hint that it saved a user or group (§8.2). Revision 1.6.0 lets framed step-up follow the app's own step-up setting, keeping the click guard (§12.2). Revision 1.7.0 lets the pairing start carry two optional things, a wish for full-app framing and the tab's path (§10.2), and says when that wish may start ticked (§12.2) and what "same site" then means (§13.1). Revision 1.8.0 adds `dock:dialog`, a surface's "a box is open" hint (§8.2), lets a framing change that only tightens follow the app's own step-up setting (§12.2), and clarifies manage links that come with new grants (§11.5) and the gate's framing setting (§13.7) |
 | Licence | Apache-2.0 (this document, the schema and `dock.js`) |
@@ -118,9 +118,9 @@ All of these MUST hold:
   - A second relaxation is allowed without a new wire version (since 1.7): full-app framing MAY start ticked on the app's
     approval page for a new pairing, only under every condition in §12.2. It's still the app's admin who decides, on
     that page, and an app that keeps it unticked conforms.
-  - A third relaxation is allowed without a new wire version (since 1.8): a framing change that only tightens follows
-    the app's own step-up setting instead of always asking for a new step-up (§12.2). Anything that widens framing,
-    or mixes both, still always asks. An app that keeps asking for every framing change conforms.
+  - A third relaxation is allowed without a new wire version (since 1.8): a framing change that only tightens, judged on
+    the stored result (§12.2), follows the app's own step-up setting instead of always asking for a new step-up.
+    Anything else still always asks. An app that keeps asking for every framing change conforms.
   - One narrowing is allowed without a new wire version: a revision MAY withdraw a grantable browser permission
     (§17). Hosts then stop granting it and drop it from stored pairings, which only takes a feature away from the
     frame's `allow`.
@@ -290,7 +290,7 @@ Text MUST be rendered as text only, for example with `textContent`, never as HTM
 | `dock:shortcut` | `name`: `"search"` | `shortcuts` | <ul><li>The app sends it on Ctrl+K (Cmd+K on Apple systems) instead of opening its own palette. On Apple systems, plain Ctrl+K inside a text field is left alone.</li><li>The host opens its palette only while that frame has focus.</li></ul> |
 | `dock:resize` | `height` (integer, CSS pixels) | `surfaces` | <ul><li>Surface frames only. The content height the surface needs.</li><li>The host sets the frame's height, clamped to at least the surface's `minHeight` and at most a maximum of its own (4,000 px RECOMMENDED).</li><li>It never changes the frame's width or position, so a surface can't grow over the host's own UI.</li></ul> |
 | `dock:open` | `path` (§9) | `surfaces` | <ul><li>Surface frames only. "Show this page in the app's docked tab", for example from an "All security settings" link.</li><li>The host checks the path (§9) and opens the tab that docks this app origin at that path, the way it follows its own deep links: through `dock:navigate` when that tab is loaded and granted `navigate` (so the app's §8.1 denylist applies), otherwise by loading the tab's frame at that path.</li><li>The host ignores it when the person can't open such a tab. It never navigates the host's own window anywhere else.</li></ul> |
-| `dock:dialog` | `open` (boolean) | `surfaces` | <ul><li>Since 1.8. Surface frames only. `true` when the surface opens a box that needs an answer before anything else, such as "Confirm it's you" or "Disable account?"; `false` when the last such box closes. Menus, tooltips and messages that go away by themselves don't count. The app sends each change once; the same value twice changes nothing.</li><li>An `open` that isn't a boolean drops the message. It carries no title, text, id or path.</li><li>The host dims its own buttons for that surface's box only. They stay enabled, and a click on one ends the dimming. Close, Esc and everything else work as before.</li><li>It changes nothing else: not the frame's size or place (`dock:resize` stays separate), focus, scrolling, other surfaces or the docked tab. The host doesn't keep a window open for it, sends no answer and never passes it to its server, so an app can neither learn nor trigger anything with it.</li><li>The dimming ends when the surface closes or its frame loads a new document, when the host welcomes that frame again, and after 5 minutes at the latest, whatever the app sent. Until then only the look is wrong, because every button still works.</li><li>The host accepts at most 2 a second per frame and drops the rest. Hosts before 1.8 ignore it (§2.6).</li></ul> |
+| `dock:dialog` | `open` (boolean) | `surfaces` | <ul><li>Since 1.8. Surface frames only. `true` when the surface opens a box that needs an answer before anything else, such as "Confirm it's you" or "Disable account?"; `false` when the last such box closes. Menus, tooltips and messages that go away by themselves don't count. The app sends at most 2 a second per frame: like `dock:changed`, it keeps the latest unsent value and sends it when it may, rather than dropping it, so the last value always arrives. The same value twice changes nothing.</li><li>An `open` that isn't a boolean drops the message. It carries no title, text, id or path.</li><li>The host dims only its own action buttons for that surface's box. They stay enabled, and a click on one ends the dimming. It never dims the box's label (the tab's name and icon) or its Close control, so the host's own marks stay plain while the app shows a box. Close, Esc and everything else work as before.</li><li>It changes nothing else: not the frame's size or place (`dock:resize` stays separate), focus, scrolling, other surfaces or the docked tab. The host doesn't keep a window open for it, sends no answer and never passes it to its server, so an app can neither learn nor trigger anything with it.</li><li>The dimming ends when the surface closes or its frame loads a new document, when the host welcomes that frame again, and 5 minutes after it started at the latest. After that cap the host ignores `true` from that frame until it loads a new document or is welcomed again, so the cap holds whatever the app sends. Until then only the look is wrong, because every button still works.</li><li>The host accepts at most 2 a second per frame and drops the rest. Hosts before 1.8 ignore it (§2.6).</li></ul> |
 | `dock:changed` | `kind`: `"user"` or `"group"`; `id`: that object's `objectGUID` (§6) | `changes` | <ul><li>Since 1.5. The app sends it from the docked tab or a surface frame **only after a save has committed** in its directory. For a user or group that was created, changed, enabled, disabled, unlocked, had its password reset, or was deleted, it names that object. For a membership change it names the group. One message per save is enough, because the host's read covers every object that changed (below). The app sends at most 2 a second per frame: it keeps the latest unsent hint and sends it when it may, rather than dropping it, and it may fold several saves into one message. It never names who did it, what changed, or any value. An app whose directory has no `objectGUID` doesn't send it (§17).</li><li>App to host only. The host accepts it only under §6's receiving rules: from that frame's `contentWindow`, from the paired origin, after the handshake, with `changes` granted, and only while that frame belongs to the host's current signed-in session.</li><li>**Strict fields**, the one exception to §2.6 and §6: the message has exactly `dock`, `type`, `kind` and `id`. `kind` is exactly `user` or `group`, and `id` matches §6's `objectGUID` form. Anything else, an extra field included, drops the message silently. So `dock:changed` can never gain a field in 1.x without older hosts dropping it; a later need gets a new message type.</li><li>It's **a hint, never data or authorization**. The host never shows the message or trusts it. Its server treats a relayed hint as untrusted input from that signed-in user, who could send it without any frame. It reads the app's directory again with its own credential, and that read MUST pick up every object that changed since its last read, not only the hinted one (for example the directory feed's `changes`, OwnWaters C24, which has no per-object read) and follows that read's rules for deleted, missing or hidden objects.</li><li>**Reads are capped at the host's server, per app**, not per frame: it coalesces every pending hint for that app, from all frames, tabs and people, into one read, at most one every 2 seconds, and keeps the app's own read limits with room for its scheduled reads. A hint that arrives inside the window is never just dropped: it's folded into one trailing read when the window reopens.</li><li>**No existence leak.** What the person sees afterwards follows their own rights in the host, as any ordinary read would. Nothing visible (a toast, a refresh, a timing difference they can observe) depends on whether the hint matched an object.</li><li>**Fresh reads.** The first read that starts after the app sent the hint MUST return the committed state. An app that caches that read gets there by expiring the cache when the save commits, never by editing or removing cached entries, so deletion records and complete snapshots are kept. It MUST NOT offer callers a header, parameter or flag that skips the cache.</li><li>Without `changes` on either side nothing is sent, and the host reads again on its own schedule, for example when the frame closes.</li></ul> |
 
 ### 8.3 Surfaces
@@ -963,10 +963,12 @@ It is the manifest's answer to "where do I manage this?", and a link is all it i
       and the independent proof §13.7 requires, are unaffected. Changing the step-up setting to a weaker choice, or
       turning it off, and widening which hosts may frame the app or what they may do there (pairing, adding a site,
       turning full-app framing on, giving a host anything more), are themselves sensitive submits that always ask for
-      a new step-up for that change, in a frame and at the top level. Since 1.8, a change that only tightens (it
-      removes a host, or takes away something a host had, and adds nothing) follows the app's own step-up setting like
-      any other sensitive action. A change that does both, or that the app can't tell apart, counts as widening, and so
-      does hiding the in-frame identity cue. A step-up uses a second factor where the person has one. With only
+      a new step-up for that change, in a frame and at the top level. Since 1.8, a change that only tightens follows
+      the app's own step-up setting like any other sensitive action. The app judges that on the stored result, never
+      on the kind of edit: it only tightens when, afterwards, every host may do a subset of what it could before, and
+      no new host may frame the app. A list, grant or restriction that becomes empty or missing counts as widening
+      wherever empty or missing means unrestricted, and so does removing a per-host restriction. A change the app
+      can't judge this way counts as widening, and so does hiding the in-frame identity cue. A step-up uses a second factor where the person has one. With only
       this 1.1 option, when that factor can't run in the frame (a passkey or security key, §17), the action falls
       back to the top-level flow; full-app framing instead follows the 1.3 factor rule below;
     - keep its pairing approval page never framed; without full-app framing, also keep the settings that change
@@ -1253,7 +1255,7 @@ Surface frames (§8.3) use the same attributes as the docked tab of their app.
 
 | If this is compromised… | …it can | …it can't |
 |---|---|---|
-| **The app** (server or scripts) | <ul><li>Write text into its own tab's sections, title, badge and palette group.</li><li>Change the host's `#<tab>/…` address with `replaceState`.</li><li>Ask for the palette while focused.</li><li>Show anything inside its own pane, including a fake "host sign-in" (users learn that the host never asks for its own password in a pane, §12.1).</li><li>With no `sandbox` (first-party), navigate the host's top window after a click.</li><li>With surfaces: show anything inside its surface boxes on the host's account and admin pages (each labelled with the tab's name), resize them within the host's clamp, and open its own docked tab at a path.</li><li>With `changes` (since 1.5): make the host read the app's directory again, within the host's per-app cap (§8.2). It learns nothing from that read.</li></ul> | <ul><li>Read the host's DOM, storage or other tabs (cross-origin, `Origin-Agent-Cluster`).</li><li>Receive the host's session cookie (§13.5), unless the admin accepted the weaker-isolation exception at connect.</li><li>Toss cookies into the host, if the host uses `__Host-` cookies (§13.5).</li><li>Run code in the host, open windows through it, or reach other apps' messages.</li></ul> |
+| **The app** (server or scripts) | <ul><li>Write text into its own tab's sections, title, badge and palette group.</li><li>Change the host's `#<tab>/…` address with `replaceState`.</li><li>Ask for the palette while focused.</li><li>Show anything inside its own pane, including a fake "host sign-in" (users learn that the host never asks for its own password in a pane, §12.1).</li><li>With no `sandbox` (first-party), navigate the host's top window after a click.</li><li>With surfaces: show anything inside its surface boxes on the host's account and admin pages (each labelled with the tab's name), resize them within the host's clamp, and open its own docked tab at a path.</li><li>With `changes` (since 1.5): make the host read the app's directory again, within the host's per-app cap (§8.2). It learns nothing from that read.</li><li>With `surfaces` (since 1.8): dim the host's own action buttons under one of its surfaces, for at most 5 minutes per document (§8.2). They still work, and the label and Close are never dimmed.</li></ul> | <ul><li>Read the host's DOM, storage or other tabs (cross-origin, `Origin-Agent-Cluster`).</li><li>Receive the host's session cookie (§13.5), unless the admin accepted the weaker-isolation exception at connect.</li><li>Toss cookies into the host, if the host uses `__Host-` cookies (§13.5).</li><li>Run code in the host, open windows through it, or reach other apps' messages.</li></ul> |
 | **The host** (server or scripts) | <ul><li>Point the frame at any app page by setting its `src` directly. The §8.1 denylist only governs `dock:navigate` messages. Pairing approval stays safe because the app makes it unframeable. Password and sensitive pages stay unframeable unless the app's admin enabled a §12.2 option for this host; with it, the click guard stands between steered clicks and a change, with step-up and a second factor wherever the app's setting or the visibility fallback asks for them (§12.2). Sign-out and other actions are safe only if the app requires a POST with CSRF protection or a confirmation (§12.3).</li><li>Send any `subject` to an `admin.user` or `admin.group` surface. The app resolves it with the signed-in admin's own rights, so it learns nothing the admin couldn't see in the app.</li><li>With `status` granted, read the §8.4 facts about the person in front of it, and about the accounts they may manage in the app where the app allows its admin areas for this host, while they have an app session.</li><li>Run `search` as the signed-in user, within the coverage the app's admin approved at pairing.</li><li>Cover the frame and steer clicks on non-sensitive pages.</li><li>Swap the pane for a look-alike of the app. Without a §12.2 option, a password prompt there stands out. With it, a look-alike password form in the pane is believable, and what's typed into it goes to the host, not the app: the option trades that cue away, which is why it's per host and the app's admin decides.</li></ul> | <ul><li>Read the app's pages, cookies or storage.</li><li>Receive the app's session (§13.5 no cross-delivery, which has no exception for apps; host-only `__Host-` recommended).</li><li>Make the app take a password in a frame, or run sensitive actions there, unless the app's admin enabled a §12.2 option for it.</li><li>Even with an option: read what's typed in the frame, or get past the app's click guard, or the step-up and second factor where the app asks for them.</li><li>Pair with the app by itself (top-level approval by the app's admin).</li><li>Change the app's pairing list.</li></ul> |
 | **The pairing return** (forged) | Narrow grants, or start a check | Widen grants, or dock without the app's `frame-ancestors` |
 | **The host, in a gated docking** (§13.7, since 1.2) | <ul><li>Everything in the host row above.</li><li>Everything its gate could already do as the app's proxy, before any docking: read and change every page, request and response of the app, see the app's cookies and whatever is typed into its pages, in the frame or at the top level, and act as anyone who uses the app through it.</li><li>That includes the app's own approval page, which also passes through it: a compromised host server can hide the gated notice there, or approve a pairing as an app admin who uses the app through it.</li></ul> Gated docking adds nothing to that. | <ul><li>Get anything from docking it didn't already have as the proxy.</li><li>From its page scripts alone (a script injected into the host's pages, not its server): pair with the app, hide the trust level from an app's admin when the app knows which gate serves it (§10.3), or steer the app's top-level-only actions. A script that runs with an admin's host session and changes the gate's settings (to make the app framable, say) is as good as the host's server; the host stops docking the app when those settings change (§13.7), but the gate then serves it as configured.</li></ul> |
@@ -1335,10 +1337,15 @@ error (§10.4). Both sides store `gated: true` with the pairing.
 - never adds CORS headers to the app's own answers: the app sends its own, for granted origins only. The gate's
   own preflight answers and refusals below are the gate's, not the app's.
 
-Since 1.8 the gate MAY add, to a response of the app that carries no `frame-ancestors` and no `X-Frame-Options`, a
-`frame-ancestors` of only the host's own origin, for hosts it serves that aren't docked. For a host that's docked
-gated, or that the host is pairing, re-approving or re-checking, it adds nothing at all, as with "Let the app decide".
-The framing check never counts a header the gate added: it judges only what the app's backend sent (below).
+Since 1.8 the gate MAY use a second setting for an app it serves (in HomePort: "Let the app decide, or else only
+HomePort"): to a response of that app that carries no `frame-ancestors` and no `X-Frame-Options`, it adds a
+`frame-ancestors` that lists only the host's own origin. Two limits keep this from ever standing in for the app's
+consent:
+- it adds nothing to any response of an app that's docked gated, exactly as with "Let the app decide";
+- the host's own server-side requests (the pairing check, re-approval and every re-check, below) never get the added
+  header, for any app, docked or not yet docked. This is the one exception to judging the headers a browser actually
+  gets: the check sees the app's response as if the gate were on "Let the app decide", so only what the app's backend
+  sent can pass it.
 
 Apart from these, the gate changes only what any HTTP proxy does in transit (hop-by-hop headers, transfer coding),
 and passes WebSocket upgrades through (an app whose UI runs over a WebSocket, such as Blazor Server, needs that). On
@@ -1544,8 +1551,8 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
 - A15. Standalone, and when framed without a Dock host, works as before.
 - A16. With `surfaces`: each surface page lists only hosts granted it in `frame-ancestors`, does its own handshake,
   sends `dock:resize` and `dock:open` only within the limits, shows nobody's data without a session, and treats
-  `dock:context` as a hint (§8.3). Since 1.8 it MAY send `dock:dialog` (§8.2) for boxes that need an answer, and sends
-  `false` when the last one closes. Tests cover open and close, two boxes on top of each other, a reload with a box
+  `dock:context` as a hint (§8.3). Since 1.8 it MAY send `dock:dialog` (§8.2) for boxes that need an answer, sends
+  `false` when the last one closes, and within the rate limit keeps the latest unsent value rather than dropping it. Tests cover open and close, two boxes on top of each other, a reload with a box
   open, and a host that doesn't know the message.
 - A17. With `status`: CORS only for granted host origins, `Dock-Request` and same-site required, `401` without a
   session, `self` plus only accounts the person may manage where admin areas are allowed for that host, rate limits,
@@ -1587,8 +1594,9 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
   event, a focused document and 500 ms of visibility) and refuses the submit without it, whatever the step-up setting.
   Where the browser can't report IntersectionObserver v2 `isVisible`, that submit asks for a new step-up even with
   step-up off; an earlier confirm, however recent, doesn't count. Weakening or turning off the step-up setting always
-  asks for a new step-up for that change, and so does widening which hosts may frame the app or what they may do (since 1.8, a change that only tightens
-  follows the step-up setting; tests cover a mixed change, which still asks). The observed element holds the control
+  asks for a new step-up for that change, and so does widening which hosts may frame the app or what they may do (since 1.8, a change that only tightens,
+  judged on the stored result as §12.2 says, follows the step-up setting; tests cover a mixed change, a removal that
+  leaves a list empty where empty means unrestricted, and removing a per-host restriction, which all still ask). The observed element holds the control
   and its explanation, a pointer submit needs 500 ms over the control, and a keyboard submit needs 500 ms of focus with
   no autofocused or default sensitive control. Every framed sensitive submit goes through the guard (a test checks every control that can make one, not only samples), a group the app
   sets to always ask still asks in the frame, and the app decides on its server. Tests show each case: a covered frame, a clipped explanation, a frame
@@ -1633,8 +1641,10 @@ dock.badge({ tone: 'info', label: 'Recovery not set up', reason: 'recovery-missi
 - H11. "Open in a new window" is always available for a docked tab.
 - H12. With `surfaces`: shows only granted surfaces, only to people who can open the docked tab, with the §13.4
   attributes, a handshake bound to each frame, a clamped height that never changes width or position, and a label
-  with the tab's name and icon (§8.3). Since 1.8, on `dock:dialog` it only dims that box's own buttons, which still
-  work, and ends the dimming on a new document, a new welcome, the box closing or 5 minutes (§8.2). Tests cover a
+  with the tab's name and icon (§8.3). Since 1.8, on `dock:dialog` it only dims that box's own action buttons, which
+  still work, never its label or Close, and ends the dimming on a click on a dimmed button, `false`, a new document,
+  a new welcome, the box closing or 5 minutes; after the 5 minutes it ignores `true` until a new document or welcome
+  (§8.2). Tests cover a
   missing `false`, a wrong type and more than 2 a second.
 - H13. Docks one app per origin, in one tab at most; pairing it again is re-approval only for the same base path and
   `id`. Re-approval in place keeps the old grants until the new pairing's check succeeds (§10.9).
@@ -1799,14 +1809,18 @@ These are open sets. New values arrive with a document revision.
 - **1.8.0** (2027-01-01). One new optional message, one relaxation for apps and three clarifications. Wire version 1
   and manifest format 1 unchanged. Older hosts ignore the new message, and older apps keep asking for every framing
   change.
-  - §8.2: `dock:dialog` `{ open }`, surface frames only, under `surfaces`. The host dims that box's own buttons, which
-    still work, and ends the dimming by itself within 5 minutes. Nothing else changes, and the app learns nothing.
-  - §12.2, §4: a framing change that only tightens (removes a host or takes something away) follows the app's own
-    step-up setting. Widening, a mixed change, or hiding the in-frame identity cue still always asks.
+  - §8.2: `dock:dialog` `{ open }`, surface frames only, under `surfaces`. The host dims that box's own action buttons, which
+    still work, never its label or Close, and ends the dimming within 5 minutes, after which it ignores `true` until a
+    new document or welcome. The app keeps its latest unsent value within the rate limit. Nothing else changes, and
+    the app learns nothing.
+  - §12.2, §4: a framing change that only tightens, judged on the stored result (every host ends with a subset of what it
+    had, and empty or missing state that means unrestricted counts as widening), follows the app's own step-up
+    setting. Anything else, including hiding the in-frame identity cue, still always asks.
   - §11.5: links that come with a new surface or capability wait for its re-approval; several apps offering the same
     link each get their own, named after their tab (informative).
   - §13.7: a gated docking's gate may also be set to "Let the app decide, or else only HomePort", which adds nothing for
-    a gated-docked host or while pairing or re-checking it, and never counts toward the framing check.
+    a gated-docked app and never reaches the host's own pairing checks and re-checks, so it can't stand in for the
+    app's consent. §13.6 lists the new dimming under what an app can do.
 
 - **1.7.0** (2026-12-31). Two optional pairing parameters and one relaxation for apps. Wire version 1 and manifest format 1
   unchanged. Older hosts and apps pair exactly as before.
