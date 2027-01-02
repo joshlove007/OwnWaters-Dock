@@ -8,7 +8,7 @@ host's own pages (account, users). It stays a separate site: the host can't read
 
 ## The spec
 
-- [protocol.md](protocol.md): the Dock protocol, wire version 1, revision 1.7.0.
+- [protocol.md](protocol.md): the Dock protocol, wire version 1, revision 1.8.0.
 - [dock-app.schema.json](dock-app.schema.json): the JSON schema for an app's `/.well-known/dock-app.json` manifest.
 - [example-dock-app.json](example-dock-app.json): an example manifest.
 
@@ -25,6 +25,9 @@ Revision 1.4.0 adds the `admin.group` surface and an optional manifest `manage` 
 Revision 1.5.0 adds the `changes` hint, and 1.6.0 lets framed step-up follow the app's own setting. Revision 1.7.0 adds
 two optional pairing parameters: a wish that everything works inside the host, which the app's admin decides, and the
 docked tab's path. Older hosts and apps pair as before.
+
+Revision 1.8.0 adds `dock:dialog`, a surface's hint that a box is open so the host can dim its own buttons, and lets
+a framing change that only tightens follow the app's own step-up setting.
 
 ## Implementations
 
